@@ -1112,6 +1112,16 @@ kbd {
   -webkit-line-clamp: var(--lines, 6);
 }
 
+.read__fit--open .read__body {
+  display: block;
+}
+
+.read__more {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82rem;
+}
+
 .read__source {
   display: block;
   margin-top: 6px;
@@ -1697,6 +1707,24 @@ kbd {
     min-height: 0;
     overflow: hidden;
     contain: size;
+  }
+
+  /* 開いたら、名前から出典までをまとめて欄の中でスクロールして読む。
+     本文の枠だけをスクロールさせると、名前が2行になる狭い高さでは枠が0pxになり読めない */
+  .read__swap--open {
+    overflow: hidden auto;
+    padding-right: 6px;
+  }
+
+  .read__swap--open .read__fit {
+    flex: none;
+    overflow: visible;
+    contain: none;
+  }
+
+  .read__more {
+    flex: none;
+    align-self: flex-start;
   }
 }
 

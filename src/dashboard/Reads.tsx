@@ -96,7 +96,9 @@ export function Seeds() {
   const [index, setIndex] = useState(0);
   const list = seeds.state === "ok" ? seeds.data : [];
   const seed = list.length > 0 ? list[index % list.length] : null;
-  const body = useFitLines<HTMLDivElement>();
+  const [clipped, setClipped] = useState(false);
+  const [open, setOpen] = useState(false);
+  const body = useFitLines<HTMLDivElement>(setClipped);
   return (
     <Read
       id="seeds-heading"
@@ -104,20 +106,42 @@ export function Seeds() {
       tone="--c3"
       action={
         list.length > 1 && (
-          <button type="button" className="text-button" onClick={() => setIndex((i) => i + 1)}>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setIndex((i) => i + 1);
+              setOpen(false);
+            }}
+          >
             次の種 <span className="num">{(index % list.length) + 1}/{list.length}</span>
           </button>
         )
       }
     >
       {seeds.state === "ok" && seed ? (
-        <div key={index} className="read__swap">
+        <div key={index} className={`read__swap${open ? " read__swap--open" : ""}`}>
           <DateNote date={seeds.date} />
           <p className="read__name">{seed.name}</p>
           <p className="read__genre">{seed.genre}</p>
-          <div ref={body} className="read__fit">
+          <div ref={body} id="seed-body" className={`read__fit${open ? " read__fit--open" : ""}`}>
             <p className="read__body">{seed.fact}</p>
           </div>
+          {(clipped || open) && (
+            <button
+              type="button"
+              className="text-button read__more"
+              onClick={() => {
+                // 開いている間は切れていないと測られる。たたむと切れた形に戻るので、測り直しを待たずにボタンを残す
+                if (open) setClipped(true);
+                setOpen(!open);
+              }}
+              aria-expanded={open}
+              aria-controls="seed-body"
+            >
+              {open ? "たたむ" : "続きを読む"}
+            </button>
+          )}
           {seed.sourceUrl && (
             <a className="read__source" href={seed.sourceUrl} {...OUT}>
               {seed.sourceLabel}
