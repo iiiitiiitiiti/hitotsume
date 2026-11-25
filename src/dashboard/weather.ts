@@ -20,15 +20,15 @@ export type Forecast = {
   tomorrow: Day | null;
 };
 
-/** date はその地点の暦日（YYYY-MM-DD）。読めなければ空 */
-export type Day = { date: string; code: number; max: number; min: number };
+/** date はその地点の暦日（YYYY-MM-DD）。読めなければ空。rain はその日の降水確率（%）。取れなければ null */
+export type Day = { date: string; code: number; max: number; min: number; rain: number | null };
 
 export function forecastUrl(latitude: number, longitude: number): string {
   const q = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
     current: "temperature_2m,weather_code",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
     timezone: "auto",
     forecast_days: "2",
   });
@@ -41,7 +41,13 @@ export function parseForecast(raw: unknown): Forecast | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as {
     current?: { temperature_2m?: unknown };
-    daily?: { time?: unknown[]; weather_code?: unknown[]; temperature_2m_max?: unknown[]; temperature_2m_min?: unknown[] };
+    daily?: {
+      time?: unknown[];
+      weather_code?: unknown[];
+      temperature_2m_max?: unknown[];
+      temperature_2m_min?: unknown[];
+      precipitation_probability_max?: unknown[];
+    };
   };
   const d = r.daily;
   const day = (i: number): Day | null => {
@@ -50,7 +56,10 @@ export function parseForecast(raw: unknown): Forecast | null {
     const min = d?.temperature_2m_min?.[i];
     const time = d?.time?.[i];
     const date = typeof time === "string" && /^\d{4}-\d{2}-\d{2}$/.test(time) ? time : "";
-    return num(code) && num(max) && num(min) ? { date, code, max: Math.round(max), min: Math.round(min) } : null;
+    const rain = d?.precipitation_probability_max?.[i];
+    return num(code) && num(max) && num(min)
+      ? { date, code, max: Math.round(max), min: Math.round(min), rain: num(rain) ? Math.min(100, Math.max(0, Math.round(rain))) : null }
+      : null;
   };
   const today = day(0);
   const now = r.current?.temperature_2m;

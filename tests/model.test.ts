@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completeTask, countToday, editTask, nextStep, startTask, undoTo } from "../src/model";
+import { completeTask, countToday, editTask, groupDone, nextStep, startTask, undoTo } from "../src/model";
 import type { AppData } from "../src/types";
 
 const empty = (): AppData => ({ version: 1, current: null, done: [] });
@@ -57,5 +57,21 @@ describe("countToday", () => {
       { id: "d", title: "x", doneAt: new Date(2026, 9, 20, 0, 0).getTime() },
     ];
     expect(countToday(done, noon)).toBe(2);
+  });
+});
+
+describe("groupDone", () => {
+  it("暦日ごとに束ね、日も中身も新しい順に並べる", () => {
+    const at = (d: number, h: number) => new Date(2026, 9, d, h).getTime();
+    const done = [
+      { id: "a", title: "a", doneAt: at(18, 9) },
+      { id: "b", title: "b", doneAt: at(19, 23) },
+      { id: "c", title: "c", doneAt: at(19, 0) },
+    ];
+    expect(groupDone(done)).toEqual([
+      { date: "2026-10-19", items: [done[1], done[2]] },
+      { date: "2026-10-18", items: [done[0]] },
+    ]);
+    expect(groupDone([])).toEqual([]);
   });
 });

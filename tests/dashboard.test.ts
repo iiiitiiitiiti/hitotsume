@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cleanTag, normalizeUrl, parseLinks, parsePlace, DEFAULT_PLACE } from "../src/dashboard/settings";
 import { describeWeather, formatDay, mergeHits, parseForecast, parseGeocode, placeQueries } from "../src/dashboard/weather";
+import { orderArticles, parseRandom } from "../src/dashboard/wikipedia";
 
 describe("normalizeUrl", () => {
   it("http・https だけを通し、書き忘れた https を補う", () => {
@@ -42,12 +43,18 @@ describe("天気", () => {
   it("予報を読み、欠けていれば null", () => {
     const raw = {
       current: { temperature_2m: 20.6 },
-      daily: { time: ["2026-11-06", "bad"], weather_code: [3, 0], temperature_2m_max: [24.4, 19], temperature_2m_min: [13.5, 10] },
+      daily: {
+        time: ["2026-11-06", "bad"],
+        weather_code: [3, 0],
+        temperature_2m_max: [24.4, 19],
+        temperature_2m_min: [13.5, 10],
+        precipitation_probability_max: [41.4, null],
+      },
     };
     expect(parseForecast(raw)).toEqual({
       now: 21,
-      today: { date: "2026-11-06", code: 3, max: 24, min: 14 },
-      tomorrow: { date: "", code: 0, max: 19, min: 10 },
+      today: { date: "2026-11-06", code: 3, max: 24, min: 14, rain: 41 },
+      tomorrow: { date: "", code: 0, max: 19, min: 10, rain: null },
     });
     expect(parseForecast({ current: {}, daily: raw.daily })).toBeNull();
   });
@@ -63,5 +70,40 @@ describe("天気", () => {
     const a = parseGeocode({ results: [{ name: "札幌市", admin1: "北海道", latitude: 43.06417, longitude: 141.34694 }] });
     const b = parseGeocode({ results: [{ name: "札幌", admin1: "北海道", latitude: 43.0642, longitude: 141.3469 }, { name: "x" }] });
     expect(mergeHits([a, b])).toEqual([{ name: "札幌市", area: "北海道", latitude: 43.06417, longitude: 141.34694 }]);
+  });
+});
+
+describe("Wikipedia の記事選び", () => {
+  const long = "あ".repeat(90);
+  const page = (over: Record<string, unknown>) => ({ title: "題", extract: long, fullurl: "https://ja.wikipedia.org/wiki/x", ...over });
+  it("曖昧さ回避・一覧・短い項目・よそのアドレスを外す", () => {
+    const raw = {
+      query: {
+        pages: [
+          page({ title: "A", pageprops: { disambiguation: "" } }),
+          page({ title: "日本の山の一覧" }),
+          page({ title: "B", extract: "短い。" }),
+          page({ title: "C", fullurl: "https://example.com/wiki/x" }),
+          page({ title: "D", extract: `${long}\n続き` }),
+          "x",
+        ],
+      },
+    };
+    expect(parseRandom(raw)).toEqual([{ title: "D", extract: `${long} 続き`, url: "https://ja.wikipedia.org/wiki/x", image: null }]);
+    expect(parseRandom(null)).toEqual([]);
+    expect(parseRandom({ query: {} })).toEqual([]);
+  });
+  it("画像は wikimedia のものだけ通し、画像のある記事を先に並べる", () => {
+    const list = parseRandom({
+      query: {
+        pages: [
+          page({ title: "A", thumbnail: { source: "https://evil.example/x.jpg" } }),
+          page({ title: "B", thumbnail: { source: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/x.jpg" } }),
+        ],
+      },
+    });
+    expect(list.map((a) => a.image)).toEqual([null, "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/x.jpg"]);
+    expect(orderArticles(list).map((a) => a.title)).toEqual(["B", "A"]);
+    expect(orderArticles([])).toEqual([]);
   });
 });

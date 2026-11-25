@@ -11,8 +11,9 @@ type Props = {
   onCancel?: () => void;
 };
 
+// start に見出しは無い。箱の見出し「今やること」と1つ目の欄の名前で足りる（同じ言葉が3回並んでいた）
 const COPY = {
-  start: { heading: "今やることを1つ決める", submit: "決めた" },
+  start: { heading: "", submit: "決めた" },
   next: { heading: "次の一手は？", submit: "これにする" },
   edit: { heading: "書き直す", submit: "保存" },
 } as const;
@@ -56,7 +57,7 @@ export function TaskForm({ mode, title, firstStep, onChange, onSubmit, onCancel 
 
   return (
     <form className={`task-form task-form--${mode}`} onSubmit={submit} onKeyDown={onFormKey} noValidate>
-      <h3 className="task-form__heading">{copy.heading}</h3>
+      {copy.heading && <h3 className="task-form__heading">{copy.heading}</h3>}
 
       {showTitle && (
         <div className="field">

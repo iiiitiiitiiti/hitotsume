@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File helper\install-startup.ps1 -Remove
 | 直前の操作を元に戻す | 元に戻す（8秒表示） | Ctrl+Z |
 | 入力をやめる | やめる | Esc |
 
-1文字のキーは入力欄の外でだけ使えます。よく見るサイトは右上の「＋」から足す・消す、天気の場所は天気の欄の地名、note のタグは「タグを変える」から変えます。予定の日は軸の上の ‹ › で切り替えます。右上の ？ で使い方を開きます。
+1文字のキーは入力欄の外でだけ使えます。よく見るサイトは右上の「＋」から足す・消す、天気の場所は天気の欄の地名、note のタグは「タグを変える」から変えます。予定の日は左上の ‹ › で切り替えます。「今日済んだこと」を押すと、済んだことの一覧が開きます。右上の ？ で使い方を開きます。
 
 ## 開発（Mac / Windows 共通）
 
@@ -82,7 +82,7 @@ npm run dev          # http://localhost:5173/hitotsume/
 | `src/TaskForm.tsx` | 今やることの入力（決める／次の一手／書き直す） |
 | `src/dashboard/DayAxis.tsx` / `layout.ts` | 予定の軸。位置・段分け・次の予定までの時間の計算は `layout.ts` |
 | `src/dashboard/Boxes.tsx` | Claude の使用量と天気 |
-| `src/dashboard/Reads.tsx` | Tech News・作問の種・Wikipedia・note |
+| `src/dashboard/Reads.tsx` / `wikipedia.ts` / `fit.ts` | Tech News・作問の種・Wikipedia・note。記事の選び方は `wikipedia.ts`、欄の高さに合わせて行を切る仕組みは `fit.ts` |
 | `src/dashboard/Links.tsx` / `settings.ts` | よく見るサイトと、この端末に残す設定 |
 | `src/dashboard/useRemote.ts` | 取得と再取得（タブが裏の間は止める）、係につながらないときの知らせ |
 | `helper/server.ts` / `parse.ts` | 係の本体と、読み取ったものを画面へ渡す形に直す純関数 |

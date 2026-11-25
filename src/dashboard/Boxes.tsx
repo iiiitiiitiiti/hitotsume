@@ -202,6 +202,11 @@ function WeatherDay({ label, day, now }: { label: string; day: Day; now?: number
         {w.text}
         {now !== undefined && <span className="wx__now">今 {now}°</span>}
       </p>
+      {day.rain !== null && (
+        <p className="wx__rain">
+          降水確率 <b className="num">{day.rain}%</b>
+        </p>
+      )}
     </div>
   );
 }

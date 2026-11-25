@@ -4,6 +4,7 @@ import { useFitLines, useFitList } from "./fit";
 import { HelperTrouble } from "./HelperTrouble";
 import { cleanTag, loadNoteTag, saveNoteTag } from "./settings";
 import { getJson, HELPER, isArrayOf, isObj, str, useRemote } from "./useRemote";
+import { orderArticles, parseRandom, RANDOM_URL, type Article } from "./wikipedia";
 
 const isNews = (v: unknown): v is NewsItem => isObj(v) && str(v.title) && str(v.url);
 const newsList = isArrayOf(isNews);
@@ -159,15 +160,8 @@ export function Seeds() {
   );
 }
 
-type Article = { title: string; extract: string; url: string };
-
-function parseArticle(raw: unknown): Article | null {
-  if (!isObj(raw) || !str(raw.title) || !str(raw.extract)) return null;
-  const urls = raw.content_urls as { desktop?: { page?: unknown } } | undefined;
-  const url = urls?.desktop?.page;
-  if (!str(url) || !url.startsWith("https://ja.wikipedia.org/")) return null;
-  return { title: raw.title, extract: raw.extract, url };
-}
+/** まとめて引いた記事の残り。「別の記事」は残りがあれば問い合わせずにすぐ出す */
+const pool: Article[] = [];
 
 export function Wikipedia() {
   const [article, setArticle] = useState<Article | null>(null);
@@ -176,21 +170,29 @@ export function Wikipedia() {
   const [seq, setSeq] = useState(0);
 
   useEffect(() => {
+    const next = pool.shift();
+    if (next) {
+      setArticle(next);
+      setState("ok");
+      return;
+    }
     let alive = true;
     setState("loading");
-    // 曖昧さ回避のページなど本文の短いものは引き直す（3回まで）
+    // 出せる記事が1件も無い回は引き直す（3回まで）
     const pull = async () => {
       for (let i = 0; i < 3; i += 1) {
-        const a = parseArticle(await getJson("https://ja.wikipedia.org/api/rest_v1/page/random/summary"));
-        if (a && a.extract.length >= 40) return a;
+        const list = orderArticles(parseRandom(await getJson(RANDOM_URL)));
+        if (list.length > 0) return list;
       }
-      return null;
+      return [];
     };
     pull().then(
-      (a) => {
+      (list) => {
         if (!alive) return;
-        setArticle(a);
-        setState(a ? "ok" : "error");
+        const [first, ...rest] = list;
+        pool.push(...rest);
+        setArticle(first ?? null);
+        setState(first ? "ok" : "error");
       },
       () => alive && setState("error"),
     );
@@ -227,6 +229,11 @@ export function Wikipedia() {
           <div ref={body} className="read__fit">
             <p className="read__body">{article.extract}</p>
           </div>
+          {article.image && (
+            <div className="read__media">
+              <img src={article.image} alt="" decoding="async" />
+            </div>
+          )}
         </div>
       ) : state === "error" ? (
         <p className="box__quiet">記事を取れませんでした</p>
@@ -296,8 +303,8 @@ export function Note() {
       )}
       {notes.state === "ok" ? (
         notes.data.items.length > 0 ? (
-          <ul ref={list} className="read__list">
-            {notes.data.items.slice(0, 3).map((n, i) => (
+          <ul ref={list} className="read__list read__list--notes">
+            {notes.data.items.map((n, i) => (
               <li key={n.url} style={{ "--i": i } as CSSProperties}>
                 <a className="note-card" href={n.url} {...OUT}>
                   {n.image ? (

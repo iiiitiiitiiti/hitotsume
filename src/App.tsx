@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Celebration } from "./Celebration";
-import { formatClock } from "./Clock";
 import { UsageBox, WeatherBox } from "./dashboard/Boxes";
-import { DayAxis } from "./dashboard/DayAxis";
+import { DayAxis, DayNav, RANGE, shiftDay } from "./dashboard/DayAxis";
 import { Links } from "./dashboard/Links";
 import { Note, Seeds, TechNews, Wikipedia } from "./dashboard/Reads";
 import { loadPlace, type Place } from "./dashboard/settings";
 import { retryHelper, useHelperDown, useRemote } from "./dashboard/useRemote";
-import { describeWeather, forecastUrl, parseForecast } from "./dashboard/weather";
-import { completeTask, countToday, editTask, nextStep, sameData, startTask, undoTo, type UndoEntry } from "./model";
+import { forecastUrl, formatDay, parseForecast } from "./dashboard/weather";
+import { completeTask, countToday, editTask, groupDone, nextStep, sameData, startTask, undoTo, type UndoEntry } from "./model";
 import {
   loadData,
   loadDraft,
@@ -22,7 +21,7 @@ import {
   THEME_KEY,
 } from "./store";
 import { STEP_FIELD, TaskForm, TITLE_FIELD } from "./TaskForm";
-import type { AppData, Draft, Theme } from "./types";
+import type { AppData, DoneRecord, Draft, Theme } from "./types";
 import { useNow } from "./useNow";
 
 const storage = localStore();
@@ -53,8 +52,18 @@ export function App() {
   // 日付が変わったら「今日済んだこと」を数え直すため、毎分描き直す
   const now = useNow(60_000);
   const [place, setPlace] = useState<Place>(loadPlace);
+  /** 予定の軸に出す日。今日から何日ずらすか */
+  const [dayOffset, setDayOffset] = useState(0);
+  const day = shiftDay(now, dayOffset);
   const helperDown = useHelperDown();
   const help = useRef<HTMLDialogElement>(null);
+  const doneBox = useRef<HTMLDialogElement>(null);
+  /** 済んだことの一覧は、開いている間だけ中身を描く */
+  const [doneOpen, setDoneOpen] = useState(false);
+  const openDone = () => {
+    setDoneOpen(true);
+    doneBox.current?.showModal();
+  };
   const [forecast, reloadForecast] = useRemote(
     forecastUrl(place.latitude, place.longitude),
     30 * 60_000,
@@ -234,8 +243,8 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       const key = e.key.toLowerCase();
-      // 使い方を開いている間は、裏の今やることを動かさない（元に戻すも含む）
-      if (help.current?.open) return;
+      // 使い方や済んだことの枠を開いている間は、裏の今やることを動かさない（元に戻すも含む）
+      if (help.current?.open || doneBox.current?.open) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === "z") {
         if (isTyping(e.target) || !toast?.undo) return;
         e.preventDefault();
@@ -255,15 +264,12 @@ export function App() {
   const endCelebration = useCallback(() => setCelebration(0), []);
   const today = countToday(data.done, now);
 
-  const { date } = formatClock(now);
-  const sky = forecast.state === "ok" ? describeWeather(forecast.data.today.code).text : "";
-
   const taskBox =
     mode === "view" && current ? (
       <section className="box task" aria-labelledby="task-heading">
         <div className="box__heading">
           <h2 id="task-heading">今やること</h2>
-          <Tally today={today} />
+          <Tally today={today} onOpen={openDone} />
         </div>
         <p className="task__title">{current.title}</p>
         <p key={current.firstStep} className="task__step">
@@ -285,7 +291,7 @@ export function App() {
       <section className="box task" aria-labelledby="task-heading">
         <div className="box__heading">
           <h2 id="task-heading">今やること</h2>
-          <Tally today={today} />
+          <Tally today={today} onOpen={openDone} />
         </div>
         {mode === "next" && current && <p className="task__title">{current.title}</p>}
         <TaskForm
@@ -304,14 +310,12 @@ export function App() {
     <div className="app">
       <header className="top">
         <h1 className="visually-hidden">ひとつめ</h1>
-        <p className="top__date">
-          {date}
-          {sky && (
-            <span>
-              {place.name} {sky}
-            </span>
-          )}
-        </p>
+        <DayNav
+          offset={dayOffset}
+          date={day.date}
+          onShift={(n) => setDayOffset((o) => Math.max(-RANGE, Math.min(RANGE, o + n)))}
+          onToday={() => setDayOffset(0)}
+        />
         <Links />
         <button
           type="button"
@@ -346,7 +350,7 @@ export function App() {
       )}
 
       <main className="main">
-        <DayAxis />
+        <DayAxis offset={dayOffset} day={day} />
 
         <div className="row">
           {taskBox}
@@ -410,6 +414,28 @@ export function App() {
         </div>
       </dialog>
 
+      <dialog
+        ref={doneBox}
+        className="help"
+        aria-labelledby="done-title"
+        onClose={() => setDoneOpen(false)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+      >
+        <div className="help__inner">
+          <div className="help__top">
+            <h2 id="done-title" className="help__title">
+              済んだこと
+            </h2>
+            <button type="button" className="text-button" onClick={() => doneBox.current?.close()}>
+              閉じる
+            </button>
+          </div>
+          {doneOpen && <DoneList done={data.done} />}
+        </div>
+      </dialog>
+
       <div className="toast-region" aria-live="polite" aria-atomic="true">
         {toast && (
           <div
@@ -435,11 +461,45 @@ export function App() {
   );
 }
 
-function Tally({ today }: { today: number }) {
+/** 今日済んだ数。押すと、済んだことの一覧を開く */
+function Tally({ today, onOpen }: { today: number; onOpen: () => void }) {
   return (
-    <p className="tally">
+    <button type="button" className="tally" onClick={onOpen} aria-haspopup="dialog">
       今日済んだこと <b className="num">{today}</b>
-    </p>
+    </button>
+  );
+}
+
+const clockOf = (at: number) => {
+  const d = new Date(at);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+/** 済んだことを日付ごとに新しい順で並べる */
+function DoneList({ done }: { done: DoneRecord[] }) {
+  const days = groupDone(done);
+  if (days.length === 0) return <p className="box__quiet">まだありません</p>;
+  return (
+    <div className="help__body">
+      {days.map((day) => (
+        <div key={day.date}>
+          <h3 className="help__heading">
+            {formatDay(day.date)}
+            <span className="done__count num">{day.items.length}</span>
+          </h3>
+          <ul className="done">
+            {day.items.map((r) => (
+              <li key={`${r.id}-${r.doneAt}`}>
+                <time className="num" dateTime={new Date(r.doneAt).toISOString()}>
+                  {clockOf(r.doneAt)}
+                </time>
+                <span>{r.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 

@@ -54,3 +54,15 @@ export function countToday(done: DoneRecord[], now: number): number {
   const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
   return done.filter((r) => r.doneAt >= start && r.doneAt < end).length;
 }
+
+/** 済んだ記録を暦日（端末の時刻）ごとに束ねる。日も、日の中も新しい順。date は YYYY-MM-DD */
+export function groupDone(done: DoneRecord[]): { date: string; items: DoneRecord[] }[] {
+  const days = new Map<string, DoneRecord[]>();
+  for (const r of [...done].sort((a, b) => b.doneAt - a.doneAt)) {
+    const date = new Date(r.doneAt).toLocaleDateString("sv-SE");
+    const list = days.get(date);
+    if (list) list.push(r);
+    else days.set(date, [r]);
+  }
+  return [...days].map(([date, items]) => ({ date, items }));
+}

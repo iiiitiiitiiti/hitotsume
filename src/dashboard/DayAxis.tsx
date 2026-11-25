@@ -11,19 +11,18 @@ const parseEvents = isArrayOf(isEvent);
 const COLORS = ["c1", "c2", "c4", "c3"];
 
 /** 今日から offset 日ずらした日の正午（時刻）と、その暦日 YYYY-MM-DD */
-function shiftDay(now: number, offset: number): { at: number; date: string } {
+export function shiftDay(now: number, offset: number): { at: number; date: string } {
   const d = new Date(now);
   const at = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset, 12).getTime();
   return { at, date: new Date(at).toLocaleDateString("sv-SE") };
 }
 
 /** 動かせるのは前後この日数まで */
-const RANGE = 60;
+export const RANGE = 60;
 
-export function DayAxis() {
+/** offset と day は App が持つ（日の切り替えは画面の一番上に置くため） */
+export function DayAxis({ offset, day }: { offset: number; day: { at: number; date: string } }) {
   const now = useNow(30_000);
-  const [offset, setOffset] = useState(0);
-  const day = shiftDay(now, offset);
   // 続けて日を送ったときは、止まってから取りに行く（途中の日の分を係に読ませない）
   const [fetchDate, setFetchDate] = useState(day.date);
   useEffect(() => {
@@ -33,39 +32,59 @@ export function DayAxis() {
   const [calendar, reload] = useRemote(`${HELPER}/calendar?date=${fetchDate}`, 5 * 60_000, parseEvents);
   // 日を切り替えた直後は、前の日の予定を新しい日の軸に描かない
   const shown: Remote<CalendarEvent[]> = calendar.state === "ok" && calendar.date !== day.date ? { state: "loading" } : calendar;
-  return (
-    <DayAxisView
-      calendar={shown}
-      now={now}
-      day={day.at}
-      dayLabel={formatDay(day.date)}
-      offset={offset}
-      onShift={(n) => setOffset((o) => Math.max(-RANGE, Math.min(RANGE, o + n)))}
-      onToday={() => setOffset(0)}
-      onRetry={reload}
-    />
-  );
+  return <DayAxisView calendar={shown} now={now} day={day.at} dayKey={day.date} offset={offset} onRetry={reload} />;
 }
 
 const DAY_WORD: Record<string, string> = { "-1": "昨日", "0": "今日", "1": "明日" };
+
+/** 日の切り替え。画面の一番上の段に置く。見出し（day-heading）は下の軸の名前にもなる */
+export function DayNav({
+  offset,
+  date,
+  onShift,
+  onToday,
+}: {
+  offset: number;
+  date: string;
+  onShift: (n: number) => void;
+  onToday: () => void;
+}) {
+  return (
+    <div className="day__nav">
+      <button type="button" className="day__step" onClick={() => onShift(-1)} aria-label="前の日">
+        <Chevron dir="left" />
+      </button>
+      <h2 id="day-heading" className="day__date" aria-live="polite">
+        {DAY_WORD[String(offset)] && <b>{DAY_WORD[String(offset)]}</b>}
+        {formatDay(date)}
+        <span className="visually-hidden">の予定</span>
+      </h2>
+      <button type="button" className="day__step" onClick={() => onShift(1)} aria-label="次の日">
+        <Chevron dir="right" />
+      </button>
+      {offset !== 0 && (
+        <button type="button" className="text-button" onClick={onToday}>
+          今日に戻る
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function DayAxisView({
   calendar,
   now,
   day = now,
-  dayLabel = "",
+  dayKey = "",
   offset = 0,
-  onShift,
-  onToday,
   onRetry,
 }: {
   calendar: Remote<CalendarEvent[]>;
   now: number;
   day?: number;
-  dayLabel?: string;
+  /** 日が替わったら軸を描き直す（予定の箱が伸びる動きをやり直す）ための目印 */
+  dayKey?: string;
   offset?: number;
-  onShift?: (n: number) => void;
-  onToday?: () => void;
   onRetry: () => void;
 }) {
   const isToday = offset === 0;
@@ -94,27 +113,6 @@ export function DayAxisView({
 
   return (
     <section className="day" aria-labelledby="day-heading">
-      <div className="day__nav">
-        <button type="button" className="day__step" onClick={() => onShift?.(-1)} aria-label="前の日">
-          <Chevron dir="left" />
-        </button>
-        <h2 id="day-heading" className="day__date" aria-live="polite">
-          {DAY_WORD[String(offset)] && <b>{DAY_WORD[String(offset)]}</b>}
-          {dayLabel}
-          <span className="visually-hidden">の予定</span>
-        </h2>
-        <button type="button" className="day__step" onClick={() => onShift?.(1)} aria-label="次の日">
-          <Chevron dir="right" />
-        </button>
-        {!isToday && (
-          <>
-            <button type="button" className="text-button" onClick={onToday}>
-              今日に戻る
-            </button>
-            <p className="day__status">{dayStatus}</p>
-          </>
-        )}
-      </div>
       {l.allDay.length > 0 && (
         <ul className="day__allday" aria-label="終日の予定">
           {l.allDay.map((e, i) => (
@@ -123,7 +121,7 @@ export function DayAxisView({
         </ul>
       )}
       <div className="day__scroll">
-        <div key={dayLabel} className="day__body" style={{ "--lanes": lanes, "--hours": hours.length } as CSSProperties}>
+        <div key={dayKey} className="day__body" style={{ "--lanes": lanes, "--hours": hours.length } as CSSProperties}>
           <ol className="day__track" aria-label="時間の決まった予定">
             {l.blocks.map((b, i) => (
               <li
@@ -150,6 +148,7 @@ export function DayAxisView({
               </li>
             ))}
           </ol>
+          {!isToday && <p className="day__status">{dayStatus}</p>}
           {isToday && (
             <div className={`now${flip ? " now--flip" : ""}${l.nowAt === null ? " now--off" : ""}`} style={{ left: `${nowAt}%` }}>
               <p className="now__label">

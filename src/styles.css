@@ -153,16 +153,6 @@ kbd {
   gap: 16px;
 }
 
-.top__date {
-  font-weight: 700;
-}
-
-.top__date span {
-  margin-left: 10px;
-  color: var(--sub);
-  font-weight: 400;
-}
-
 .theme-toggle {
   display: grid;
   place-items: center;
@@ -340,12 +330,17 @@ kbd {
   margin-top: 28px;
 }
 
+/* 日の切り替えは一番上の段（.top）の左に置く */
 .day__nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  margin-bottom: 12px;
+  gap: 4px 8px;
+}
+
+.day__nav .text-button {
+  margin-left: 4px;
+  font-size: 0.85rem;
 }
 
 .day__date {
@@ -381,9 +376,14 @@ kbd {
   transform: scale(0.9);
 }
 
+/* 今日以外の日: 今の線の札が出る場所に、その日の件数を出す */
 .day__status {
+  position: absolute;
+  top: 12px;
+  left: 0;
   color: var(--sub);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .day__allday {
@@ -721,9 +721,49 @@ kbd {
   margin-top: 18px;
 }
 
-/* 見出しの右に置く */
+/* 見出しの右に置く。押すと済んだことの一覧が開く */
 .tally {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.tally:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 済んだことの一覧 */
+.done {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.done li {
+  display: grid;
+  grid-template-columns: 3em 1fr;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.done time {
+  color: var(--sub);
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+.done span {
+  overflow-wrap: anywhere;
+}
+
+.done__count {
+  margin-left: 8px;
+  color: var(--c2);
 }
 
 .tally b {
@@ -920,6 +960,18 @@ kbd {
   font-weight: 400;
 }
 
+.wx__rain {
+  grid-column: 1 / -1;
+  color: var(--sub);
+  font-size: 0.8rem;
+}
+
+.wx__rain b {
+  margin-left: 4px;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
 .wx__source {
   margin-top: 14px;
   color: var(--sub);
@@ -1114,6 +1166,25 @@ kbd {
 
 .read__fit--open .read__body {
   display: block;
+}
+
+/* Wikipedia の記事の画像 */
+.read__media {
+  margin-top: 12px;
+}
+
+.read__media img {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  border-radius: 12px;
+  object-fit: cover;
+  object-position: center 30%;
+}
+
+/* 読んだ記事は題名を薄くする */
+.read__list a:visited .read__title {
+  color: var(--sub);
 }
 
 .read__more {
@@ -1709,6 +1780,44 @@ kbd {
     contain: size;
   }
 
+  /* 本文が入りきるとき（fit.ts が付ける）: 枠を中身の高さにして、出典を本文のすぐ下に付ける */
+  .read__fit--loose {
+    flex: none;
+    contain: none;
+  }
+
+  .read__fit--loose .read__body {
+    -webkit-line-clamp: none;
+  }
+
+  /* 1行も入らないとき（fit.ts が付ける）: 半端に切れた行を見せない。「続きを読む」で読める */
+  .read__fit--tight .read__body {
+    visibility: hidden;
+  }
+
+  /* 画像は本文の下の余った高さに出す。本文が切れているときと、余りが小さいときは出さない */
+  .read__media {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: 220px;
+    container-type: size;
+  }
+
+  .read__media img {
+    height: 100%;
+    max-height: none;
+  }
+
+  .read__fit:not(.read__fit--loose) ~ .read__media {
+    display: none;
+  }
+
+  @container (max-height: 95px) {
+    .read__media img {
+      display: none;
+    }
+  }
+
   /* 開いたら、名前から出典までをまとめて欄の中でスクロールして読む。
      本文の枠だけをスクロールさせると、名前が2行になる狭い高さでは枠が0pxになり読めない */
   .read__swap--open {
@@ -1746,6 +1855,11 @@ kbd {
   .reads {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 28px;
+  }
+
+  /* 縦に長くしないよう、note は3件まで */
+  .read__list--notes > li:nth-child(n + 4) {
+    display: none;
   }
 }
 
