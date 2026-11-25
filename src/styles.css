@@ -24,6 +24,15 @@
   --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--c1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* 余白は 8 の倍数（4 と 12 は可）。margin・padding・gap はこの変数で書く */
+  --s-4: 4px;
+  --s-8: 8px;
+  --s-12: 12px;
+  --s-16: 16px;
+  --s-24: 24px;
+  --s-32: 32px;
+  --s-40: 40px;
+  --s-48: 48px;
   color-scheme: light;
 }
 
@@ -144,13 +153,13 @@ kbd {
   width: min(1440px, 100%);
   min-height: 100vh;
   margin: 0 auto;
-  padding: 24px 40px 32px;
+  padding: var(--s-24) var(--s-40) var(--s-32);
 }
 
 .top {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--s-16);
 }
 
 .theme-toggle {
@@ -180,13 +189,13 @@ kbd {
 .notice--helper {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: var(--s-4) var(--s-16);
   color: var(--sub);
 }
 
 .notice {
-  margin-top: 16px;
-  padding: 10px 16px;
+  margin-top: var(--s-16);
+  padding: var(--s-12) var(--s-16);
   border-radius: 12px;
   background: var(--card);
   font-size: 0.9rem;
@@ -198,14 +207,14 @@ kbd {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s-8);
   margin-left: auto;
 }
 
 .links__list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--s-8);
 }
 
 .link {
@@ -256,9 +265,9 @@ kbd {
 
 .link--wide {
   display: flex;
-  gap: 6px;
+  gap: var(--s-8);
   width: auto;
-  padding: 0 14px 0 12px;
+  padding: 0 var(--s-16) 0 var(--s-12);
   border-radius: 999px;
   font-size: 0.85rem;
   font-weight: 700;
@@ -270,9 +279,9 @@ kbd {
   right: 0;
   z-index: 5;
   display: grid;
-  gap: 12px;
+  gap: var(--s-12);
   width: min(360px, calc(100vw - 32px));
-  padding: 18px;
+  padding: var(--s-16);
   border-radius: 18px;
   background: var(--card);
   box-shadow: var(--shadow);
@@ -281,7 +290,7 @@ kbd {
 .links__form {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 8px 10px;
+  gap: var(--s-8) var(--s-12);
   align-items: center;
   font-size: 0.85rem;
   font-weight: 700;
@@ -294,9 +303,9 @@ kbd {
 
 .links__manage {
   display: grid;
-  gap: 6px;
+  gap: var(--s-8);
   max-height: 240px;
-  padding-top: 10px;
+  padding-top: var(--s-12);
   overflow-y: auto;
   border-top: 1px solid var(--line);
 }
@@ -304,7 +313,7 @@ kbd {
 .links__manage li {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s-12);
   font-size: 0.9rem;
 }
 
@@ -327,7 +336,7 @@ kbd {
 /* ===== 一日の軸 ===== */
 
 .day {
-  margin-top: 28px;
+  margin-top: var(--s-24);
 }
 
 /* 日の切り替えは一番上の段（.top）の左に置く */
@@ -335,11 +344,11 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--s-4) var(--s-8);
 }
 
 .day__nav .text-button {
-  margin-left: 4px;
+  margin-left: var(--s-4);
   font-size: 0.85rem;
 }
 
@@ -351,7 +360,7 @@ kbd {
 }
 
 .day__date b {
-  margin-right: 6px;
+  margin-right: var(--s-8);
   color: var(--now);
 }
 
@@ -389,12 +398,12 @@ kbd {
 .day__allday {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: var(--s-8);
+  margin-bottom: var(--s-8);
 }
 
 .day__allday li {
-  padding: 1px 10px;
+  padding: 0 var(--s-12);
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--sub);
@@ -405,8 +414,8 @@ kbd {
 .day__scroll {
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 0 4px 8px;
-  margin: 0 -4px;
+  padding: 0 var(--s-4) var(--s-8);
+  margin: 0 calc(var(--s-4) * -1);
 }
 
 .day__body {
@@ -414,7 +423,7 @@ kbd {
   --lane-gap: 4px;
   position: relative;
   min-width: 640px;
-  padding-top: 52px;
+  padding-top: var(--s-48);
 }
 
 .day__track {
@@ -427,7 +436,7 @@ kbd {
   top: calc(var(--lane) * (var(--lane-h) + var(--lane-gap)));
   min-width: 6px;
   height: var(--lane-h);
-  padding: 4px 8px;
+  padding: var(--s-4) var(--s-8);
   border-radius: 10px;
   color: var(--ev-text);
   font-size: 0.8rem;
@@ -517,7 +526,7 @@ kbd {
   left: 14px;
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: var(--s-8);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -560,7 +569,7 @@ kbd {
 }
 
 .day__ticks span {
-  padding: 6px 0 0 6px;
+  padding: var(--s-8) 0 0 var(--s-8);
   border-left: 1px solid var(--line);
   color: var(--sub);
   font-size: 0.8rem;
@@ -568,13 +577,13 @@ kbd {
 }
 
 .day__more {
-  margin-top: 6px;
+  margin-top: var(--s-8);
   color: var(--sub);
   font-size: 0.8rem;
 }
 
 .day .trouble {
-  margin-top: 10px;
+  margin-top: var(--s-8);
 }
 
 /* ===== 下の段の箱 ===== */
@@ -586,13 +595,13 @@ kbd {
 .row {
   display: grid;
   grid-template-columns: 1.15fr 1fr 1fr;
-  gap: 20px;
-  margin-top: 30px;
+  gap: var(--s-24);
+  margin-top: var(--s-32);
 }
 
 .box {
   min-width: 0;
-  padding: 22px 24px;
+  padding: var(--s-24);
   border-radius: 22px;
   background: var(--card);
 }
@@ -601,8 +610,8 @@ kbd {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
+  gap: var(--s-12);
+  margin-bottom: var(--s-8);
   color: var(--sub);
   font-size: 0.8rem;
   font-weight: 700;
@@ -640,9 +649,9 @@ kbd {
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-8);
   min-height: 34px;
-  padding: 0 14px;
+  padding: 0 var(--s-16);
   border: 0;
   border-radius: 999px;
   background: var(--bg);
@@ -675,7 +684,7 @@ kbd {
 .mini-input {
   width: 100%;
   min-height: 38px;
-  padding: 6px 12px;
+  padding: var(--s-4) var(--s-12);
   border: 1.5px solid var(--line);
   border-radius: 10px;
   background: var(--card);
@@ -690,7 +699,7 @@ kbd {
 .trouble {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--s-4) var(--s-12);
   color: var(--sub);
   font-size: 0.88rem;
 }
@@ -705,7 +714,7 @@ kbd {
 }
 
 .task__step {
-  margin-top: 4px;
+  margin-top: var(--s-4);
   font-size: 1.75rem;
   font-weight: 700;
   line-height: 1.3;
@@ -717,8 +726,8 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 18px;
+  gap: var(--s-8);
+  margin-top: var(--s-16);
 }
 
 /* 見出しの右に置く。押すと済んだことの一覧が開く */
@@ -740,14 +749,14 @@ kbd {
 /* 済んだことの一覧 */
 .done {
   display: grid;
-  gap: 4px;
-  margin-top: 4px;
+  gap: var(--s-4);
+  margin-top: var(--s-4);
 }
 
 .done li {
   display: grid;
   grid-template-columns: 3em 1fr;
-  gap: 12px;
+  gap: var(--s-12);
   align-items: baseline;
 }
 
@@ -762,12 +771,12 @@ kbd {
 }
 
 .done__count {
-  margin-left: 8px;
+  margin-left: var(--s-8);
   color: var(--c2);
 }
 
 .tally b {
-  margin-left: 4px;
+  margin-left: var(--s-4);
   color: var(--c2);
   font-size: 1.15rem;
   line-height: 1;
@@ -775,7 +784,7 @@ kbd {
 
 .task-form {
   display: grid;
-  gap: 12px;
+  gap: var(--s-12);
 }
 
 .task-form__heading {
@@ -786,7 +795,7 @@ kbd {
 
 .field {
   display: grid;
-  gap: 4px;
+  gap: var(--s-4);
 }
 
 .field__label {
@@ -795,7 +804,7 @@ kbd {
 }
 
 .field__hint {
-  margin-left: 4px;
+  margin-left: var(--s-4);
   color: var(--sub);
   font-weight: 400;
 }
@@ -803,7 +812,7 @@ kbd {
 .field__input {
   width: 100%;
   min-height: 44px;
-  padding: 8px 14px;
+  padding: var(--s-8) var(--s-16);
   border: 1.5px solid var(--line);
   border-radius: 12px;
   background: var(--card);
@@ -836,21 +845,21 @@ kbd {
 .task-form__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--s-8);
 }
 
 /* 使用量 */
 
 .bars {
   display: grid;
-  gap: 18px;
+  gap: var(--s-16);
 }
 
 .bar__head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--s-12);
 }
 
 .bar__label {
@@ -865,7 +874,7 @@ kbd {
 
 .bar__track {
   height: 12px;
-  margin-top: 6px;
+  margin-top: var(--s-8);
   overflow: hidden;
   border-radius: 999px;
   background: var(--bg);
@@ -891,7 +900,7 @@ kbd {
 }
 
 .bar__reset {
-  margin-top: 4px;
+  margin-top: var(--s-4);
   color: var(--sub);
   font-size: 0.75rem;
 }
@@ -901,31 +910,31 @@ kbd {
 .wx {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: var(--s-16);
 }
 
 .wx__day {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 2px 12px;
+  gap: var(--s-4) var(--s-12);
   align-content: start;
   align-items: center;
 }
 
 .wx__day + .wx__day {
-  padding-left: 16px;
+  padding-left: var(--s-16);
   border-left: 1px solid var(--line);
 }
 
 .wx__when {
   grid-column: 1 / -1;
-  margin-bottom: 6px;
+  margin-bottom: var(--s-4);
   color: var(--sub);
   font-size: 0.8rem;
 }
 
 .wx__when b {
-  margin-right: 4px;
+  margin-right: var(--s-4);
   color: var(--ink);
 }
 
@@ -941,20 +950,20 @@ kbd {
 }
 
 .wx__temp small {
-  margin-left: 4px;
+  margin-left: var(--s-4);
   color: var(--sub);
   font-size: 1rem;
 }
 
 .wx__text {
   grid-column: 1 / -1;
-  margin-top: 6px;
+  margin-top: var(--s-4);
   font-size: 0.9rem;
   font-weight: 700;
 }
 
 .wx__now {
-  margin-left: 8px;
+  margin-left: var(--s-8);
   color: var(--sub);
   font-size: 0.8rem;
   font-weight: 400;
@@ -967,13 +976,13 @@ kbd {
 }
 
 .wx__rain b {
-  margin-left: 4px;
+  margin-left: var(--s-4);
   color: var(--ink);
   font-size: 0.95rem;
 }
 
 .wx__source {
-  margin-top: 14px;
+  margin-top: var(--s-12);
   color: var(--sub);
   font-size: 0.72rem;
 }
@@ -986,18 +995,18 @@ kbd {
 
 .picker {
   display: grid;
-  gap: 10px;
+  gap: var(--s-8);
 }
 
 .picker__form {
   display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: var(--s-8);
+  margin-bottom: var(--s-8);
 }
 
 .picker__hits {
   display: grid;
-  gap: 2px;
+  gap: var(--s-4);
   max-height: 180px;
   overflow-y: auto;
 }
@@ -1005,9 +1014,9 @@ kbd {
 .picker__hit {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--s-8);
   width: 100%;
-  padding: 6px 8px;
+  padding: var(--s-8);
   border: 0;
   border-radius: 8px;
   background: none;
@@ -1030,13 +1039,13 @@ kbd {
 .reads {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-  margin-top: 24px;
+  gap: var(--s-24);
+  margin-top: var(--s-24);
 }
 
 .read {
   min-width: 0;
-  padding-top: 4px;
+  padding-top: var(--s-4);
   border-top: 4px solid var(--k);
 }
 
@@ -1044,8 +1053,8 @@ kbd {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
-  margin: 10px 0;
+  gap: var(--s-12);
+  margin: var(--s-8) 0;
 }
 
 .read__head h2 {
@@ -1062,20 +1071,20 @@ kbd {
 }
 
 .read__date {
-  margin-bottom: 6px;
+  margin-bottom: var(--s-4);
   color: var(--sub);
   font-size: 0.75rem;
 }
 
 .read__list {
   display: grid;
-  gap: 10px;
+  gap: var(--s-12);
 }
 
 .read__list--open {
   max-height: 420px;
   overflow-y: auto;
-  padding-right: 6px;
+  padding-right: var(--s-8);
 }
 
 .read__list a {
@@ -1097,7 +1106,7 @@ kbd {
 
 .read__summary {
   display: -webkit-box;
-  margin-top: 2px;
+  margin-top: var(--s-4);
   overflow: hidden;
   color: var(--sub);
   font-size: 0.8rem;
@@ -1109,7 +1118,7 @@ kbd {
 .read__list .note-card {
   display: grid;
   grid-template-columns: 96px 1fr;
-  gap: 12px;
+  gap: var(--s-12);
   align-items: start;
 }
 
@@ -1149,7 +1158,7 @@ kbd {
 }
 
 .read__genre {
-  margin-top: 2px;
+  margin-top: var(--s-4);
   color: var(--sub);
   font-size: 0.75rem;
   font-weight: 700;
@@ -1157,7 +1166,7 @@ kbd {
 
 .read__body {
   display: -webkit-box;
-  margin-top: 6px;
+  margin-top: var(--s-8);
   overflow: hidden;
   font-size: 0.9rem;
   -webkit-box-orient: vertical;
@@ -1170,7 +1179,7 @@ kbd {
 
 /* Wikipedia の記事の画像 */
 .read__media {
-  margin-top: 12px;
+  margin-top: var(--s-12);
 }
 
 .read__media img {
@@ -1189,13 +1198,13 @@ kbd {
 
 .read__more {
   display: block;
-  margin-top: 4px;
+  margin-top: var(--s-4);
   font-size: 0.82rem;
 }
 
 .read__source {
   display: block;
-  margin-top: 6px;
+  margin-top: var(--s-8);
   color: var(--sub);
   font-size: 0.75rem;
   overflow-wrap: anywhere;
@@ -1230,14 +1239,14 @@ kbd {
 }
 
 .help__inner {
-  padding: 22px 26px 26px;
+  padding: var(--s-24);
 }
 
 .help__top {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: 12px;
+  margin-bottom: var(--s-12);
 }
 
 .help__title {
@@ -1247,7 +1256,7 @@ kbd {
 
 .help__body {
   display: grid;
-  gap: 10px;
+  gap: var(--s-12);
 }
 
 .help__heading {
@@ -1256,7 +1265,7 @@ kbd {
 }
 
 .help__heading:not(:first-child) {
-  margin-top: 8px;
+  margin-top: var(--s-8);
 }
 
 .help__steps {
@@ -1274,11 +1283,11 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--s-12);
 }
 
 .help__address code {
-  padding: 4px 10px;
+  padding: var(--s-4) var(--s-12);
   border-radius: 8px;
   background: var(--bg);
   font-size: 0.88rem;
@@ -1301,9 +1310,9 @@ kbd {
 .toast {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--s-16);
   max-width: 100%;
-  padding: 10px 10px 10px 20px;
+  padding: var(--s-8) var(--s-8) var(--s-8) var(--s-24);
   border-radius: 999px;
   background: var(--ink);
   color: var(--bg);
@@ -1316,9 +1325,9 @@ kbd {
 .toast__undo {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s-8);
   min-height: 38px;
-  padding: 0 16px;
+  padding: 0 var(--s-16);
   border: 0;
   border-radius: 999px;
   background: var(--now);
@@ -1705,8 +1714,8 @@ kbd {
   .app {
     display: flex;
     flex-direction: column;
-    padding-top: 20px;
-    padding-bottom: 24px;
+    padding-top: var(--s-16);
+    padding-bottom: var(--s-24);
     overflow: clip;
   }
 
@@ -1717,20 +1726,20 @@ kbd {
   }
 
   .day {
-    margin-top: 18px;
+    margin-top: var(--s-16);
   }
 
   .row {
-    margin-top: 18px;
+    margin-top: var(--s-16);
   }
 
   .reads {
     min-height: 0;
-    margin-top: 20px;
+    margin-top: var(--s-24);
   }
 
   .task-form {
-    gap: 8px;
+    gap: var(--s-8);
   }
 
   .field__input {
@@ -1748,7 +1757,7 @@ kbd {
     flex: 1 1 0;
     flex-flow: column wrap;
     align-content: flex-start;
-    gap: 10px 40px;
+    gap: var(--s-12) var(--s-40);
     min-height: 0;
     overflow: clip;
     overflow-clip-margin: 6px;
@@ -1822,7 +1831,7 @@ kbd {
      本文の枠だけをスクロールさせると、名前が2行になる狭い高さでは枠が0pxになり読めない */
   .read__swap--open {
     overflow: hidden auto;
-    padding-right: 6px;
+    padding-right: var(--s-8);
   }
 
   .read__swap--open .read__fit {
@@ -1841,7 +1850,7 @@ kbd {
 
 @media (max-width: 1023px) {
   .app {
-    padding: 20px 24px 28px;
+    padding: var(--s-24) var(--s-24) var(--s-32);
   }
 
   .row {
@@ -1854,7 +1863,7 @@ kbd {
 
   .reads {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 28px;
+    row-gap: var(--s-32);
   }
 
   /* 縦に長くしないよう、note は3件まで */
@@ -1865,7 +1874,7 @@ kbd {
 
 @media (max-width: 767px) {
   .app {
-    padding: 16px 16px 24px;
+    padding: var(--s-16) var(--s-16) var(--s-24);
   }
 
   .top {
