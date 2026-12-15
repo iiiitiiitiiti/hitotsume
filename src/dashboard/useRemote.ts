@@ -27,11 +27,12 @@ export function useHelperDown(): boolean {
 
 export type Remote<T> =
   | { state: "loading" }
-  | { state: "ok"; data: T; date?: string }
+  /** at: 中身を取った時刻（ISO）。係が返せばその時刻、返さなければこの画面が受け取った時刻 */
+  | { state: "ok"; data: T; date?: string; at: string }
   /** offline: 係につながらない（止まっている・ブラウザが許可していない）。reason: 係が理由を返した */
   | { state: "error"; reason: string };
 
-type Envelope = { ok: true; data: unknown; date?: string } | { ok: false; reason: string };
+type Envelope = { ok: true; data: unknown; date?: string; at?: string } | { ok: false; reason: string };
 
 /** 係の端点（/calendar など）か、ほかの URL から JSON を取る。取れた形は parse で確かめる */
 export async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
@@ -74,10 +75,12 @@ export function useRemote<T>(
             if (!env || typeof env !== "object" || !("ok" in env)) return setValue({ state: "error", reason: "shape" });
             if (!env.ok) return setValue({ state: "error", reason: env.reason });
             const data = parseRef.current(env.data);
-            setValue(data === null ? { state: "error", reason: "shape" } : { state: "ok", data, date: env.date });
+            const at = env.at ?? new Date(fetchedAt.current).toISOString();
+            setValue(data === null ? { state: "error", reason: "shape" } : { state: "ok", data, date: env.date, at });
           } else {
             const data = parseRef.current(raw);
-            setValue(data === null ? { state: "error", reason: "shape" } : { state: "ok", data });
+            const at = new Date(fetchedAt.current).toISOString();
+            setValue(data === null ? { state: "error", reason: "shape" } : { state: "ok", data, at });
           }
         },
         (e: unknown) => {

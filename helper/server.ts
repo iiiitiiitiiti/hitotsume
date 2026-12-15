@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 import { checkDay, isPrTitle, isPublicUrl, keepNote, parseNoteApi, parseNoteTags, pickIcon, parseNoteRss, parseSeeds, parseTechNews, parseTechNewsMore, pickDailyFile, toEvents, toUsage } from "./parse.ts";
 
 export const PORT = 47615;
-// 2: note を {order, items} で返す・/calendar に date を足した。3: /icon を足した
-const VERSION = "3";
+// 2: note を {order, items} で返す・/calendar に date を足した。3: /icon を足した。4: /usage に取った時刻 at を足した
+const VERSION = "4";
 // 手元の開発ページは HITOTSUME_DEV=1 のときだけ許す。ふだんは別プロジェクトの開発ページから読まれないようにする
 const ALLOWED_ORIGINS = new Set([
   "https://iiiitiiitiiti.github.io",
@@ -24,7 +24,8 @@ const SEEDS_DIR = process.env.HITOTSUME_SEEDS_DIR ?? "G:\\マイドライブ\\�
 const CREDENTIALS = join(homedir(), ".claude", ".credentials.json");
 const OUTLOOK_SCRIPT = fileURLToPath(new URL("./outlook-today.ps1", import.meta.url));
 
-type Result = { ok: true; data: unknown; date?: string } | { ok: false; reason: string };
+/** at: 係が取りに行った時刻（ISO）。控えを返すときも取った時刻のまま */
+type Result = { ok: true; data: unknown; date?: string; at?: string } | { ok: false; reason: string };
 
 /** 端点ごとの控え。期限内なら控えを返し、取りに行っている最中の要求は同じ結果に相乗りさせる */
 const cache = new Map<string, { at: number; value?: Result; pending?: Promise<Result> }>();
@@ -166,7 +167,7 @@ async function loadUsage(): Promise<Result> {
   if (!res.ok) return { ok: false, reason: res.status === 401 ? "expired" : "fetch_failed" };
   const windows = toUsage(await res.json());
   if (windows.length === 0) return { ok: false, reason: "unknown_shape" };
-  return { ok: true, data: windows };
+  return { ok: true, data: windows, at: new Date().toISOString() };
 }
 
 const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";

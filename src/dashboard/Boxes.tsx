@@ -31,13 +31,22 @@ function formatReset(iso: string | null, now: number): string {
   return sameDay ? `${time} に戻る` : `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）${time} に戻る`;
 }
 
+/** 「12:45現在」。取った時刻が読めなければ空 */
+export function formatAsOf(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  const d = new Date(t);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}現在`;
+}
+
 export function UsageBox() {
   const [usage, reload] = useRemote(`${HELPER}/usage`, 5 * 60_000, parseWindows);
   return (
     <section className="box" aria-labelledby="usage-heading">
-      <h2 id="usage-heading" className="box__heading">
-        Claude の使用量
-      </h2>
+      <div className="box__heading">
+        <h2 id="usage-heading">Claude の使用量</h2>
+        {usage.state === "ok" && <span className="num">{formatAsOf(usage.at)}</span>}
+      </div>
       {usage.state === "ok" && usage.data.length > 0 ? (
         <ul className="bars">
           {usage.data.slice(0, 3).map((u, i) => {
