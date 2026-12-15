@@ -36,7 +36,7 @@ powershell -ExecutionPolicy Bypass -File helper\install-startup.ps1 -Remove
 | 作問の種 | `G:\マイドライブ\クイズ\Claude資料\作問の種\` の日別 Markdown |
 | note | タグの人気記事（note の非公式の窓口）。タグを11個以上付けた記事と PR の記事は外す。取れなければ `https://note.com/hashtag/{タグ}/rss` の新着 |
 | よく見るサイトのアイコン | そのページが指定するアイコン。ログインが要るページは Google が控えているアイコン |
-| Claude の使用量 | `~/.claude/hitotsume-usage-token.txt`（`claude setup-token` で作る1年の鍵）があればそれで、無ければ `~/.claude/.credentials.json` のログインで Anthropic の使用量を問い合わせる（非公式の窓口。読むだけで、ログインの更新はしない） |
+| Claude の使用量 | `~/.claude/.credentials.json` のログインで Anthropic の使用量を問い合わせる（非公式の窓口。読むだけで、ログインの更新はしない） |
 
 フォルダは環境変数 `HITOTSUME_TECHNEWS_DIR`・`HITOTSUME_SEEDS_DIR` で差し替えられます。
 

@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 import { checkDay, isPrTitle, isPublicUrl, keepNote, parseNoteApi, parseNoteTags, pickIcon, parseNoteRss, parseSeeds, parseTechNews, parseTechNewsMore, pickDailyFile, toEvents, toUsage } from "./parse.ts";
 
 export const PORT = 47615;
-// 2: note を {order, items} で返す・/calendar に date を足した。3: /icon を足した。4: /usage に取った時刻 at を足した。5: /usage は1年の鍵のファイルを先に読む
-const VERSION = "5";
+// 2: note を {order, items} で返す・/calendar に date を足した。3: /icon を足した。4: /usage に取った時刻 at を足した
+const VERSION = "4";
 // 手元の開発ページは HITOTSUME_DEV=1 のときだけ許す。ふだんは別プロジェクトの開発ページから読まれないようにする
 const ALLOWED_ORIGINS = new Set([
   "https://iiiitiiitiiti.github.io",
@@ -22,12 +22,10 @@ const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const TECHNEWS_DIR = process.env.HITOTSUME_TECHNEWS_DIR ?? "G:\\マイドライブ\\Bookmarklet plug-in\\local\\docs\\technews";
 const SEEDS_DIR = process.env.HITOTSUME_SEEDS_DIR ?? "G:\\マイドライブ\\クイズ\\Claude資料\\作問の種";
 const CREDENTIALS = join(homedir(), ".claude", ".credentials.json");
-// `claude setup-token` の鍵を本人が保存する場所。リポの外に置く
-const USAGE_TOKEN = join(homedir(), ".claude", "hitotsume-usage-token.txt");
 const OUTLOOK_SCRIPT = fileURLToPath(new URL("./outlook-today.ps1", import.meta.url));
 
 /** at: 係が取りに行った時刻（ISO）。控えを返すときも取った時刻のまま */
-type Result = { ok: true; data: unknown; date?: string; at?: string } | { ok: false; reason: string; status?: number };
+type Result = { ok: true; data: unknown; date?: string; at?: string } | { ok: false; reason: string };
 
 /** 端点ごとの控え。期限内なら控えを返し、取りに行っている最中の要求は同じ結果に相乗りさせる */
 const cache = new Map<string, { at: number; value?: Result; pending?: Promise<Result> }>();
@@ -149,10 +147,6 @@ async function loadNote(tagName: string): Promise<Result> {
 
 /** Claude の使用量。この PC に保存済みのログインを読むだけで、書き換え・期限の延長はしない */
 async function loadUsage(): Promise<Result> {
-  // `claude setup-token` で作った1年の鍵を先に使う。デスクトップアプリがログインを握るようになり、
-  // .credentials.json のログインは延長されず約8時間で切れるため（2026-12-15）
-  const longLived = (await readFile(USAGE_TOKEN, "utf8").catch(() => "")).trim();
-  if (longLived) return fetchUsage(longLived);
   let token: string | undefined;
   let expiresAt = 0;
   try {
@@ -166,16 +160,11 @@ async function loadUsage(): Promise<Result> {
   }
   if (!token) return { ok: false, reason: "no_login" };
   if (expiresAt && expiresAt < Date.now() + 60_000) return { ok: false, reason: "expired" };
-  return fetchUsage(token);
-}
-
-async function fetchUsage(token: string): Promise<Result> {
   const res = await fetch("https://api.anthropic.com/api/oauth/usage", {
     headers: { Authorization: `Bearer ${token}`, "anthropic-beta": "oauth-2025-04-20" },
     signal: AbortSignal.timeout(10_000),
   });
-  // status は原因を調べる手がかり。画面は reason だけを読む
-  if (!res.ok) return { ok: false, reason: res.status === 401 ? "expired" : "fetch_failed", status: res.status };
+  if (!res.ok) return { ok: false, reason: res.status === 401 ? "expired" : "fetch_failed" };
   const windows = toUsage(await res.json());
   if (windows.length === 0) return { ok: false, reason: "unknown_shape" };
   return { ok: true, data: windows, at: new Date().toISOString() };
