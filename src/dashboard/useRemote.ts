@@ -14,7 +14,10 @@ export function retryHelper() {
   window.dispatchEvent(new Event(RETRY_EVENT));
 }
 
-/** 係につながらないとき true */
+/** つながらない間に自分でつなぎ直す間隔。PC の起動直後は係がブラウザより数分遅れて立ち上がる（2026-12-16 実測で約4分） */
+export const HELPER_RETRY_MS = 15_000;
+
+/** 係につながらないとき true。つながらない間は HELPER_RETRY_MS ごとにつなぎ直す */
 export function useHelperDown(): boolean {
   const [down, setDown] = useState(false);
   useEffect(() => {
@@ -22,6 +25,13 @@ export function useHelperDown(): boolean {
     window.addEventListener(STATUS_EVENT, on);
     return () => window.removeEventListener(STATUS_EVENT, on);
   }, []);
+  useEffect(() => {
+    if (!down) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") retryHelper();
+    }, HELPER_RETRY_MS);
+    return () => window.clearInterval(timer);
+  }, [down]);
   return down;
 }
 

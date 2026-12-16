@@ -56,6 +56,13 @@ export function App() {
   const [dayOffset, setDayOffset] = useState(0);
   const day = shiftDay(now, dayOffset);
   const helperDown = useHelperDown();
+  // 押したことが見えるよう、少しの間「つないでいます…」にする。つながれば案内ごと消える
+  const [reconnecting, setReconnecting] = useState(false);
+  const reconnect = useCallback(() => {
+    setReconnecting(true);
+    retryHelper();
+    window.setTimeout(() => setReconnecting(false), 2_000);
+  }, []);
   const help = useRef<HTMLDialogElement>(null);
   const doneBox = useRef<HTMLDialogElement>(null);
   /** 済んだことの一覧は、開いている間だけ中身を描く */
@@ -337,10 +344,12 @@ export function App() {
       </header>
 
       {helperDown && (
-        <p className="notice notice--helper">
-          <span>PC の係につながりません。予定・ニュース・作問の種・note・使用量は、係が動いていると出ます。</span>
-          <button type="button" className="text-button" onClick={retryHelper}>
-            つなぎ直す
+        <p className="notice notice--helper" role="status">
+          <span>
+            PC の係につながりません。予定・ニュース・作問の種・note・使用量は、係が立ち上がると自動で出ます（PC の起動直後は数分かかります）。
+          </span>
+          <button type="button" className="text-button" onClick={reconnect} disabled={reconnecting}>
+            {reconnecting ? "つないでいます…" : "つなぎ直す"}
           </button>
         </p>
       )}
