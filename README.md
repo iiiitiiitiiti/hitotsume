@@ -4,7 +4,7 @@
 
 - 公開 URL: https://iiiitiiitiiti.github.io/hitotsume/
 - 予定・Tech News・作問の種・note・使用量は、PC で動く「係」（`helper/`）から届きます。係が止まっていても、今やること・天気・Wikipedia・リンクは出ます
-- 今やること・リンク・天気の場所・note のタグは、その端末のブラウザの中（localStorage）だけに保存されます
+- TODOリスト・リンク・天気の場所・note のタグは、その端末のブラウザの中（localStorage）だけに保存されます
 
 ## 新しいタブに出す（Vivaldi）
 

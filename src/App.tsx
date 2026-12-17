@@ -288,7 +288,7 @@ export function App() {
   const taskBox = (
     <section className="box task" aria-labelledby="task-heading">
       <div className="box__heading">
-        <h2 id="task-heading">今やること</h2>
+        <h2 id="task-heading">TODOリスト</h2>
         <Tally today={today} onOpen={openDone} />
       </div>
       <TodoList
@@ -361,7 +361,7 @@ export function App() {
       {backup.wiped && (
         <p className="notice notice--helper" role="status">
           <span>
-            このブラウザの保存が消えています。{formatBackupAt(backup.wiped.at)} の控えから、よく見るサイト・今やること・設定などを戻せます。
+            このブラウザの保存が消えています。{formatBackupAt(backup.wiped.at)} の控えから、よく見るサイト・TODOリスト・設定などを戻せます。
           </span>
           <span className="notice__actions">
             <button type="button" className="text-button" onClick={backup.restore}>
@@ -381,11 +381,14 @@ export function App() {
       <main className="main">
         <DayAxis offset={dayOffset} day={day} />
 
-        {/* 並べる順は読む順（今やること→使用量→天気→読み物）。置き場所は styles.css の .board が決める */}
+        {/* 並べる順は読む順（TODOリスト→使用量→天気→読み物）。置き場所は styles.css の .board が決める。
+            使用量と天気を包むのは、広い画面で天気に使用量の残りの高さを渡すため */}
         <div className="board">
           {taskBox}
-          <UsageBox />
-          <WeatherBox place={place} forecast={forecast} onRetry={reloadForecast} onPlace={setPlace} />
+          <div className="board__pair">
+            <UsageBox />
+            <WeatherBox place={place} forecast={forecast} onRetry={reloadForecast} onPlace={setPlace} />
+          </div>
           <TechNews />
           <Seeds />
           <Wikipedia />

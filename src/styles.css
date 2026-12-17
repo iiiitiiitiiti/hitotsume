@@ -611,27 +611,31 @@ kbd {
   grid-area: task;
 }
 
-.board > :nth-child(2) {
+.board__pair {
+  display: contents;
+}
+
+.board__pair > :nth-child(1) {
   grid-area: usage;
 }
 
-.board > :nth-child(3) {
+.board__pair > :nth-child(2) {
   grid-area: weather;
 }
 
-.board > :nth-child(4) {
+.board > :nth-child(3) {
   grid-area: tech;
 }
 
-.board > :nth-child(5) {
+.board > :nth-child(4) {
   grid-area: seed;
 }
 
-.board > :nth-child(6) {
+.board > :nth-child(5) {
   grid-area: wiki;
 }
 
-.board > :nth-child(7) {
+.board > :nth-child(6) {
   grid-area: note;
 }
 
@@ -753,6 +757,7 @@ kbd {
 
 .todos {
   display: grid;
+  align-content: start;
   gap: var(--s-4);
   max-height: 248px;
   margin: 0 calc(var(--s-8) * -1) var(--s-12);
@@ -798,23 +803,19 @@ kbd {
 }
 
 .todo__priority {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 20px;
   height: 20px;
   margin-top: 1px;
-  padding: 0 0 0 var(--s-4);
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--card);
   color: var(--sub);
   font-size: 0.72rem;
   font-weight: 700;
-  cursor: pointer;
-}
-
-/* 開いた一覧の文字は、印の色によらず読める色にする */
-.todo__priority option {
-  background: var(--card);
-  color: var(--ink);
+  line-height: 1;
 }
 
 .todo__priority--high {
@@ -1635,7 +1636,8 @@ kbd {
 
 .top,
 .day,
-.board > * {
+.board > :not(.board__pair),
+.board__pair > * {
   animation: rise 0.7s var(--d, 0s) var(--ease-out) backwards;
 }
 
@@ -1647,27 +1649,27 @@ kbd {
   --d: 0.16s;
 }
 
-.board > :nth-child(2) {
+.board__pair > :nth-child(1) {
   --d: 0.24s;
 }
 
-.board > :nth-child(3) {
+.board__pair > :nth-child(2) {
   --d: 0.32s;
 }
 
-.board > :nth-child(4) {
+.board > :nth-child(3) {
   --d: 0.4s;
 }
 
-.board > :nth-child(5) {
+.board > :nth-child(4) {
   --d: 0.47s;
 }
 
-.board > :nth-child(6) {
+.board > :nth-child(5) {
   --d: 0.54s;
 }
 
-.board > :nth-child(7) {
+.board > :nth-child(6) {
   --d: 0.61s;
 }
 
@@ -1901,6 +1903,19 @@ kbd {
 
   .board .read {
     min-height: 140px;
+  }
+
+  /* 使用量は中身の高さにし、残りを天気に渡す */
+  .board__pair {
+    display: flex;
+    flex-direction: column;
+    grid-area: usage / usage / weather / weather;
+    gap: var(--s-24);
+    min-height: 0;
+  }
+
+  .board__pair > :nth-child(2) {
+    flex: 1;
   }
 
   /* 使用量と天気は縦に2つ重なるので、1画面に収まるよう詰める */
