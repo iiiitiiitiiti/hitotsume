@@ -381,13 +381,11 @@ export function App() {
       <main className="main">
         <DayAxis offset={dayOffset} day={day} />
 
-        <div className="row">
+        {/* 並べる順は読む順（今やること→使用量→天気→読み物）。置き場所は styles.css の .board が決める */}
+        <div className="board">
           {taskBox}
           <UsageBox />
           <WeatherBox place={place} forecast={forecast} onRetry={reloadForecast} onPlace={setPlace} />
-        </div>
-
-        <div className="reads">
           <TechNews />
           <Seeds />
           <Wikipedia />
