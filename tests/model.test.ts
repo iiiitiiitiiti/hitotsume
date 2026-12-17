@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTodo, completeTodo, countToday, cyclePriority, editTodo, groupDone, removeTodo, sortTodos, undoTo } from "../src/model";
+import { addTodo, completeTodo, countToday, editTodo, groupDone, removeTodo, setPriority, sortTodos, undoTo } from "../src/model";
 import { MAX_TODOS } from "../src/store";
 import type { AppData } from "../src/types";
 
@@ -47,15 +47,10 @@ describe("期限と優先度", () => {
     expect(addTodo(empty(), { title: "a", due: "2026-02-30" }, "t1", 1)!.todos[0].due).toBeUndefined();
     expect("due" in editTodo(d, "t1", { title: "a", due: "" })!.todos[0]).toBe(false);
   });
-  it("優先度は 中→低→高→中 と回る", () => {
-    let d = two();
-    const seen = [];
-    for (let i = 0; i < 3; i++) {
-      d = cyclePriority(d, "t1")!;
-      seen.push(d.todos[0].priority);
-    }
-    expect(seen).toEqual(["low", "high", "mid"]);
-    expect(cyclePriority(d, "gone")).toBeNull();
+  it("優先度はその項目だけ選んだものになる", () => {
+    const d = setPriority(two(), "t2", "high")!;
+    expect(d.todos.map((t) => t.priority)).toEqual(["mid", "high"]);
+    expect(setPriority(d, "gone", "low")).toBeNull();
   });
   it("並びは優先度→期限の近い順（期限なしは後ろ）→足した順", () => {
     const t = (id: string, priority: "high" | "mid" | "low", due?: string) => ({ id, title: id, createdAt: 0, priority, ...(due ? { due } : {}) });

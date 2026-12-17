@@ -12,11 +12,11 @@ import {
   addTodo,
   completeTodo,
   countToday,
-  cyclePriority,
   editTodo,
   groupDone,
   removeTodo,
   sameData,
+  setPriority,
   sortTodos,
   undoTo,
   type UndoEntry,
@@ -35,7 +35,7 @@ import {
   THEME_KEY,
 } from "./store";
 import { ADD_FIELD, checkId, EDIT_FIELD, editButtonId, priorityId, TodoList } from "./TodoList";
-import type { AppData, DoneRecord, Draft, Theme, Todo } from "./types";
+import type { AppData, DoneRecord, Draft, Priority, Theme, Todo } from "./types";
 import { useNow } from "./useNow";
 
 const storage = localStore();
@@ -178,7 +178,7 @@ export function App() {
       addDue: "",
     });
 
-  const priority = (id: string) => apply((d) => cyclePriority(d, id), "", () => priorityId(id), draft);
+  const priority = (id: string, value: Priority) => apply((d) => setPriority(d, id, value), "", () => priorityId(id), draft);
 
   const complete = (id: string) =>
     apply(

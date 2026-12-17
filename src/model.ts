@@ -27,11 +27,9 @@ export function editTodo(data: AppData, id: string, input: TodoInput): AppData |
   return { ...data, todos: data.todos.map((t) => (t.id === id ? withDue({ ...t, title }, input.due) : t)) };
 }
 
-export const NEXT_PRIORITY: Record<Priority, Priority> = { high: "mid", mid: "low", low: "high" };
-
-export function cyclePriority(data: AppData, id: string): AppData | null {
+export function setPriority(data: AppData, id: string, priority: Priority): AppData | null {
   if (!data.todos.some((t) => t.id === id)) return null;
-  return { ...data, todos: data.todos.map((t) => (t.id === id ? { ...t, priority: NEXT_PRIORITY[t.priority] } : t)) };
+  return { ...data, todos: data.todos.map((t) => (t.id === id ? { ...t, priority } : t)) };
 }
 
 const RANK: Record<Priority, number> = { high: 0, mid: 1, low: 2 };
