@@ -1923,17 +1923,49 @@ kbd {
     padding: var(--s-16) 20px;
   }
 
+  /* 天気の箱は細く縦に長いので、今日と明日を上下に積み、1日を2行に収める
+     1行目: 日付・空の絵・気温／2行目: 天気・降水確率 */
+  .board .wx {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-8);
+  }
+
+  .board .wx__day {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 var(--s-8);
+  }
+
+  .board .wx__day + .wx__day {
+    padding-top: var(--s-8);
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
   .board .wx__when {
+    grid-column: 1;
     margin-bottom: 0;
   }
 
   .board .sky {
-    width: 40px;
-    height: 40px;
+    grid-area: 1 / 2;
+    width: 32px;
+    height: 32px;
+  }
+
+  .board .wx__temp {
+    grid-area: 1 / 3;
+    font-size: 1.8rem;
   }
 
   .board .wx__text {
+    grid-area: 2 / 1;
     margin-top: 0;
+  }
+
+  .board .wx__rain {
+    grid-area: 2 / 2 / 3 / 4;
+    justify-self: end;
   }
 
   .board .wx__source {
