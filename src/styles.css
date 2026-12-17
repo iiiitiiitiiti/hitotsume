@@ -193,6 +193,11 @@ kbd {
   color: var(--sub);
 }
 
+.notice__actions {
+  display: flex;
+  gap: var(--s-16);
+}
+
 .notice {
   margin-top: var(--s-16);
   padding: var(--s-12) var(--s-16);

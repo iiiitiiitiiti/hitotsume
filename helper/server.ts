@@ -7,11 +7,13 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { hasOwnItems, loadBackup, MAX_BACKUP_BYTES, parseBackupItems, saveBackup } from "./backup.ts";
 import { checkDay, isPrTitle, isPublicUrl, keepNote, parseNoteApi, parseNoteTags, pickIcon, parseNoteRss, parseSeeds, parseTechNews, parseTechNewsMore, pickDailyFile, toEvents, toUsage } from "./parse.ts";
 
 export const PORT = 47615;
-// 2: note を {order, items} で返す・/calendar に date を足した。3: /icon を足した。4: /usage に取った時刻 at を足した
-const VERSION = "4";
+// 2: note を {order, items} で返す・/calendar に date を足した。3: /icon を足した。4: /usage に取った時刻 at を足した。
+// 5: 保存の控え（GET・POST /backup）を足した
+const VERSION = "5";
 // 手元の開発ページは HITOTSUME_DEV=1 のときだけ許す。ふだんは別プロジェクトの開発ページから読まれないようにする
 const ALLOWED_ORIGINS = new Set([
   "https://iiiitiiitiiti.github.io",
@@ -21,6 +23,7 @@ const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 
 const TECHNEWS_DIR = process.env.HITOTSUME_TECHNEWS_DIR ?? "G:\\マイドライブ\\Bookmarklet plug-in\\local\\docs\\technews";
 const SEEDS_DIR = process.env.HITOTSUME_SEEDS_DIR ?? "G:\\マイドライブ\\クイズ\\Claude資料\\作問の種";
+const BACKUP_DIR = process.env.HITOTSUME_BACKUP_DIR ?? join(homedir(), ".hitotsume", "backups");
 const CREDENTIALS = join(homedir(), ".claude", ".credentials.json");
 const OUTLOOK_SCRIPT = fileURLToPath(new URL("./outlook-today.ps1", import.meta.url));
 
@@ -233,6 +236,10 @@ async function route(url: URL): Promise<{ status: number; body: Result | { ok: t
       if (page.length > 2000 || !isPublicUrl(page)) return { status: 400, body: { ok: false, reason: "bad_url" } };
       return { status: 200, body: await cached(`icon:${page}`, 24 * 60 * MIN, () => loadIcon(page)) };
     }
+    case "/backup": {
+      const b = await loadBackup(BACKUP_DIR);
+      return { status: 200, body: b ? { ok: true, data: { items: b.items }, at: b.at } : { ok: false, reason: "none" } };
+    }
     case "/note": {
       const t = (url.searchParams.get("tag") ?? "").trim().replace(/^#/, "");
       if (!t || t.length > 40 || /[/?#\\%]/.test(t)) return { status: 400, body: { ok: false, reason: "bad_tag" } };
@@ -254,6 +261,32 @@ function send(res: ServerResponse, status: number, body: unknown, origin?: strin
   res.end(JSON.stringify(body));
 }
 
+/** 画面から届いた控えを受け取って書く。大きすぎる・形が違うものは書かない */
+function receiveBackup(req: IncomingMessage, res: ServerResponse, origin: string) {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  let tooBig = false;
+  req.on("data", (c: Buffer) => {
+    size += c.length;
+    if (size > MAX_BACKUP_BYTES) tooBig = true;
+    else chunks.push(c);
+  });
+  req.on("end", () => {
+    if (tooBig) return send(res, 413, { ok: false, reason: "too_big" }, origin);
+    let items: Record<string, string> | null = null;
+    try {
+      items = parseBackupItems(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+    } catch {
+      items = null;
+    }
+    if (!items) return send(res, 400, { ok: false, reason: "bad_backup" }, origin);
+    if (!hasOwnItems(items)) return send(res, 409, { ok: false, reason: "looks_wiped" }, origin);
+    saveBackup(BACKUP_DIR, items, localDate())
+      .then(() => send(res, 200, { ok: true, data: null }, origin))
+      .catch(() => send(res, 500, { ok: false, reason: "failed" }, origin));
+  });
+}
+
 export function handle(req: IncomingMessage, res: ServerResponse) {
   const origin = req.headers.origin;
   // 何かをする前に、相手がひとつめの画面か・宛先がこの PC かを確かめる
@@ -263,15 +296,17 @@ export function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "GET",
+      "Access-Control-Allow-Methods": "GET, POST",
+      "Access-Control-Allow-Headers": "Content-Type",
       "Access-Control-Allow-Private-Network": "true",
       "Access-Control-Max-Age": "600",
       Vary: "Origin",
     });
     return res.end();
   }
-  if (req.method !== "GET") return send(res, 405, { ok: false, reason: "method" }, origin);
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`);
+  if (req.method === "POST" && url.pathname === "/backup") return receiveBackup(req, res, origin);
+  if (req.method !== "GET") return send(res, 405, { ok: false, reason: "method" }, origin);
   route(url)
     .then(({ status, body }) => send(res, status, body, origin))
     .catch(() => send(res, 500, { ok: false, reason: "failed" }, origin));

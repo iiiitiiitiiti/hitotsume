@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Celebration } from "./Celebration";
+import { formatBackupAt, useBackup } from "./dashboard/backup";
 import { UsageBox, WeatherBox } from "./dashboard/Boxes";
 import { DayAxis, DayNav, RANGE, shiftDay } from "./dashboard/DayAxis";
 import { Links } from "./dashboard/Links";
@@ -56,6 +57,7 @@ export function App() {
   const [dayOffset, setDayOffset] = useState(0);
   const day = shiftDay(now, dayOffset);
   const helperDown = useHelperDown();
+  const backup = useBackup();
   // 押したことが見えるよう、少しの間「つないでいます…」にする。つながれば案内ごと消える
   const [reconnecting, setReconnecting] = useState(false);
   const reconnect = useCallback(() => {
@@ -351,6 +353,22 @@ export function App() {
           <button type="button" className="text-button" onClick={reconnect} disabled={reconnecting}>
             {reconnecting ? "つないでいます…" : "つなぎ直す"}
           </button>
+        </p>
+      )}
+
+      {backup.wiped && (
+        <p className="notice notice--helper" role="status">
+          <span>
+            このブラウザの保存が消えています。{formatBackupAt(backup.wiped.at)} の控えから、よく見るサイト・今やること・設定などを戻せます。
+          </span>
+          <span className="notice__actions">
+            <button type="button" className="text-button" onClick={backup.restore}>
+              控えから戻す
+            </button>
+            <button type="button" className="text-button" onClick={backup.dismiss}>
+              戻さない
+            </button>
+          </span>
         </p>
       )}
 

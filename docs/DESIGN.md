@@ -75,11 +75,16 @@ erDiagram
 
 - `node helper/server.ts`（Node 24 の型の読み飛ばしで動く・依存なし）。`127.0.0.1:47615` だけで待つ
 - 何かをする前に `Host`（127.0.0.1／localhost:47615）と `Origin`（公開 URL。環境変数 `HITOTSUME_DEV` があるときだけ localhost:5173・4173 も）を確かめ、外れたら 403。ほかのサイトや別プロジェクトの開発ページから PowerShell を動かされないため
-- 端点: `/version`・`/calendar?date=YYYY-MM-DD`（省略で今日。暦にある日で前後400日以内だけ）・`/icon?url=`・`/technews`・`/seeds`・`/note?tag=`・`/usage`。応答は `{ok:true, data, date?}` か `{ok:false, reason}`。控えは端点ごとに持ち、同時の要求は1回の取得に相乗りさせる。失敗は30秒だけ控える
+- 端点: `/version`・`/calendar?date=YYYY-MM-DD`（省略で今日。暦にある日で前後400日以内だけ）・`/icon?url=`・`/technews`・`/seeds`・`/note?tag=`・`/usage`・`/backup`（GET と POST）。応答は `{ok:true, data, date?}` か `{ok:false, reason}`。控えは端点ごとに持ち、同時の要求は1回の取得に相乗りさせる。失敗は30秒だけ控える
 - `/icon?url=` はよく見るサイトのアイコンを探す。①ページの HTML が指定する icon（SVG を先に、無ければ 32px 以上で一番小さいもの）②Google の控え（`t3.gstatic.com/faviconV2`。200 のときだけ）③サイトの `/favicon.ico`。ページが別のホスト（ログイン画面）へ飛ばしたら①は使わない。サイト共通の favicon.ico だけを読むと、Google マップも Gmail も `www.google.com` の「G」になる（2026-11-06 に指摘）。Google の控えは無いページにも地球の絵を 404 つきで返し、画面の img では見分けられないので、状態を見られる係で確かめる。この PC と家の中のネットワーク（localhost・10.・192.168. など）は探しに行かない。結果は24時間控える
 - note は `https://note.com/api/v3/hashtags/{タグ}/notes?order=hot`（非公式。タグページの「人気」タブに近い並び）から取る。取れなければ公式の RSS（新着順）に切り替え、画面の見出しを「の新着」にする。人気の上位20件までを `/api/v3/notes/{key}` で1件ずつ読み、タグを11個以上付けた記事と PR の記事（題名の【PR】・タグの #PR など）を外して5件にする。上位には関係の薄いタグを15〜25個付けて広く出す記事や宣伝が多かったため（2026-11-06 にユーザーが「アフィ記事ばかり」と指摘）。記事のタグは1日控える。RSS に切り替えたときはふるい分けない。サムネは `assets.st-note.com` のものだけ通す。note のタグには「急上昇」が無い（急上昇は note 全体の一覧だけ。2026-11-06 に確認）
 - 予定は `outlook-today.ps1 -Date YYYY-MM-DD` を PowerShell 5.1 で動かす（`GetActiveObject` で起動中の Outlook にだけつなぐ。50件・20秒で打ち切り・窓は出さない）。ps1 は BOM 付き UTF-8 で保存する。BOM が無いと PowerShell 5.1 が日本語コメントの次の行を読み落とす（2026-11-06 に実測）
 - 使用量は `~/.claude/.credentials.json` のアクセストークンで `GET https://api.anthropic.com/api/oauth/usage` を呼び、`limits[]` を枠の一覧に直す。トークンはメモリにだけ置き、応答・ログ・ファイルに出さない。期限切れでも更新しない（Claude Code の保存済みログインを回してしまうため）
+- 保存の控え（2026-12-17 追加）: ブラウザが github.io の保存を丸ごと消したため（その日 9:31〜10:44 に13項目。原因は未確定）。画面は github.io の localStorage を全部（試し書きとアイコンの控えを除く）`POST /backup` で係へ預ける。開いたとき・5分ごと・裏に回るときで、前回と同じなら送らない。係は `~/.hitotsume/backups/latest.json` と日ごとの `YYYY-MM-DD.json`（30日ぶん）に書く。`HITOTSUME_BACKUP_DIR` で置き場を変えられる
+  - 消えたかの判断: 控えにひとつめの保存（`hitotsume:` で始まるキー）があり、ページを開いた時点で1つも無いとき。開いた時点のキーはモジュールの読み込み時に取る（描画後に書いたキーで見誤らないため）。ほかのアプリが先に書いていても判断は変わらない
+  - 消えたら預けるのを止め、「控えから戻す」「戻さない」を出す。戻すときは今ある値を上書きしない。自動では戻さない（わざと消したものまで戻さないため。ユーザーの選択）
+  - ひとつめの保存が1つも無い中身は、画面も係も控えにしない。開いたままのタブが、消えたあとの空の中身を送って良い控えを上書きするのを防ぐ（試験で実際に上書きされた）
+  - 案: ファイルへの書き出し・読み込みは手で控えを取る必要があり、取り忘れると戻せないので見送った。`navigator.storage.persist()` は容量不足による削除しか防げないので見送った
 - 起動はスタートアップのショートカット（`conhost.exe --headless powershell … start.ps1`）。`start.ps1` はポートが使用中なら何もしない。`-Restart` で止めて起動し直す
 
 ## やらないこと
