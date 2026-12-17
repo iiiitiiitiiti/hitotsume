@@ -55,8 +55,25 @@ describe("天気", () => {
       now: 21,
       today: { date: "2026-11-06", code: 3, max: 24, min: 14, rain: 41 },
       tomorrow: { date: "", code: 0, max: 19, min: 10, rain: null },
+      later: [],
     });
     expect(parseForecast({ current: {}, daily: raw.daily })).toBeNull();
+  });
+  it("明後日から先は欠けた日の手前までを持つ", () => {
+    const raw = {
+      current: { temperature_2m: 5 },
+      daily: {
+        time: ["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"],
+        weather_code: [3, 0, 61, 2, null],
+        temperature_2m_max: [6, 16, 8.6, 9, 10],
+        temperature_2m_min: [4, 3, 2.2, 1, 0],
+        precipitation_probability_max: [100, 0, 80, 10, 0],
+      },
+    };
+    expect(parseForecast(raw)?.later).toEqual([
+      { date: "2026-12-19", code: 61, max: 9, min: 2, rain: 80 },
+      { date: "2026-12-20", code: 2, max: 9, min: 1, rain: 10 },
+    ]);
   });
   it("日付に曜日を添える", () => {
     expect(formatDay("2026-11-06")).toBe("11月6日（金）");

@@ -18,6 +18,8 @@ export type Forecast = {
   now: number;
   today: Day;
   tomorrow: Day | null;
+  /** 明後日から先（最大14日。Open-Meteo の上限の16日まで取る）。広い画面で天気の箱に入る日数だけ出す */
+  later: Day[];
 };
 
 /** date はその地点の暦日（YYYY-MM-DD）。読めなければ空。rain はその日の降水確率（%）。取れなければ null */
@@ -30,7 +32,7 @@ export function forecastUrl(latitude: number, longitude: number): string {
     current: "temperature_2m,weather_code",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
     timezone: "auto",
-    forecast_days: "2",
+    forecast_days: "16",
   });
   return `https://api.open-meteo.com/v1/forecast?${q}`;
 }
@@ -64,7 +66,13 @@ export function parseForecast(raw: unknown): Forecast | null {
   const today = day(0);
   const now = r.current?.temperature_2m;
   if (!today || !num(now)) return null;
-  return { now: Math.round(now), today, tomorrow: day(1) };
+  const later: Day[] = [];
+  for (let i = 2; i < 16; i++) {
+    const d = day(i);
+    if (!d) break;
+    later.push(d);
+  }
+  return { now: Math.round(now), today, tomorrow: day(1), later };
 }
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];

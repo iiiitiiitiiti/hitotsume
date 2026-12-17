@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import type { UsageWindow } from "../../helper/parse";
+import { useFitList } from "./fit";
 import { HelperTrouble } from "./HelperTrouble";
 import { savePlace, type Place } from "./settings";
 import { getJson, HELPER, isArrayOf, isObj, str, useRemote, type Remote } from "./useRemote";
@@ -180,12 +181,38 @@ export function WeatherBox({
 }
 
 function WeatherView({ f }: { f: Forecast }) {
+  const later = useFitList<HTMLOListElement>(true);
   return (
     <>
       <div className="wx">
         <WeatherDay label="今日" day={f.today} now={f.now} />
         {f.tomorrow && <WeatherDay label="明日" day={f.tomorrow} />}
       </div>
+      {f.later.length > 0 && (
+        <ol ref={later} className="wx__later" aria-label="この先の天気">
+          {f.later.map((d) => {
+            const w = describeWeather(d.code);
+            return (
+              <li key={d.date} className="wx__row">
+                <span className="wx__row-date">{formatDay(d.date)}</span>
+                <SkyIcon sky={w.sky} />
+                <span className="visually-hidden">{w.text}</span>
+                <span className="wx__row-temp num">
+                  {d.max}°<small>{d.min}°</small>
+                </span>
+                <span className="wx__row-rain num">
+                  {d.rain !== null && (
+                    <>
+                      <span className="visually-hidden">降水確率</span>
+                      {d.rain}%
+                    </>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <p className="wx__source">
         予報:{" "}
         <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">

@@ -4,14 +4,20 @@ import { useCallback } from "react";
  * 広い画面では欄の高さが決まっていて、入りきらない行は CSS で右の見えない列へ回る（styles.css の「1画面に収める」）。
  * 回った行は見えないので、キーボードで移ってもどこにいるか分からなくなる。そこで inert にして届かないようにする。
  * 行が入れ替わったときと、欄の大きさが変わったときに測り直す。
+ *
+ * hideCut: 欄が1行より低いと、最初の行だけは折り返されずに下が切れて見える。そうした行も隠す（data-cut を付け、CSS で見えなくする）。
  */
-export function useFitList<T extends HTMLElement>() {
+export function useFitList<T extends HTMLElement>(hideCut = false) {
   return useCallback((el: T | null) => {
     if (!el) return;
     const mark = () => {
-      const left = el.getBoundingClientRect().left;
+      const box = el.getBoundingClientRect();
       for (const item of el.children) {
-        if (item instanceof HTMLElement) item.inert = item.getBoundingClientRect().left - left >= el.clientWidth;
+        if (!(item instanceof HTMLElement)) continue;
+        const r = item.getBoundingClientRect();
+        const cut = hideCut && r.bottom > box.top + el.clientHeight + 1;
+        item.inert = r.left - box.left >= el.clientWidth || cut;
+        item.toggleAttribute("data-cut", cut);
       }
     };
     mark();
@@ -23,7 +29,7 @@ export function useFitList<T extends HTMLElement>() {
       ro.disconnect();
       mo.disconnect();
     };
-  }, []);
+  }, [hideCut]);
 }
 
 /**

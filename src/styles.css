@@ -1968,6 +1968,64 @@ kbd {
     justify-self: end;
   }
 
+  /* この先の天気は、箱の残りの高さに入る日数だけ出す（入らない行は fit.ts が届かないようにする） */
+  .board__pair > :nth-child(2) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .board .wx__later {
+    display: flex;
+    flex: 1 1 0;
+    flex-flow: column wrap;
+    align-content: flex-start;
+    column-gap: var(--s-40);
+    min-height: 0;
+    margin-top: var(--s-8);
+    overflow: clip;
+    contain: size;
+  }
+
+  .board .wx__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20px 4.5em 3em;
+    align-items: center;
+    gap: var(--s-8);
+    width: 100%;
+    padding: var(--s-4) 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.8rem;
+  }
+
+  .board .wx__row[data-cut] {
+    visibility: hidden;
+  }
+
+  .board .wx__row .sky {
+    width: 20px;
+    height: 20px;
+  }
+
+  .board .wx__row-date {
+    color: var(--sub);
+  }
+
+  .board .wx__row-temp {
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .board .wx__row-temp small {
+    margin-left: var(--s-4);
+    color: var(--sub);
+    font-weight: 400;
+  }
+
+  .board .wx__row-rain {
+    color: var(--sub);
+    text-align: right;
+  }
+
   .board .wx__source {
     margin-top: var(--s-8);
   }
@@ -2135,6 +2193,11 @@ kbd {
 /* ===== 狭い画面 ===== */
 
 @media (max-width: 1023px) {
+  /* 箱の高さが中身で決まるので、この先の天気は出さない */
+  .wx__later {
+    display: none;
+  }
+
   .app {
     padding: var(--s-24) var(--s-24) var(--s-32);
   }
