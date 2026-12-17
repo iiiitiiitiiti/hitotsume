@@ -1,39 +1,38 @@
-import { cleanText, MAX_DONE } from "./store";
+import { cleanText, MAX_DONE, MAX_TODOS } from "./store";
 import type { AppData, DoneRecord } from "./types";
 
 /*
  * 状態を変える操作。どれも保存済みの最新データを受け取り、新しいデータを返す。
  * null は「ほかのタブで先に変わっていて、この操作の前提が崩れた」ことを表す。
- * 空欄のような入力の誤りは画面側で先に弾く。
+ * 空欄や件数の上限のような入力の誤りは画面側で先に弾く。
  */
 
-export type TaskInput = { title: string; firstStep: string };
-
-export function startTask(data: AppData, input: TaskInput, id: string, now: number): AppData | null {
-  if (data.current) return null;
-  const title = cleanText(input.title);
-  const firstStep = cleanText(input.firstStep);
-  if (!title || !firstStep) return null;
-  return { ...data, current: { id, title, firstStep, createdAt: now } };
+export function addTodo(data: AppData, title: string, id: string, now: number): AppData | null {
+  const text = cleanText(title);
+  if (!text || data.todos.length >= MAX_TODOS) return null;
+  return { ...data, todos: [...data.todos, { id, title: text, createdAt: now }] };
 }
 
-export function nextStep(data: AppData, taskId: string, firstStep: string): AppData | null {
-  const step = cleanText(firstStep);
-  if (!data.current || data.current.id !== taskId || !step) return null;
-  return { ...data, current: { ...data.current, firstStep: step } };
+export function editTodo(data: AppData, id: string, title: string): AppData | null {
+  const text = cleanText(title);
+  if (!text || !data.todos.some((t) => t.id === id)) return null;
+  return { ...data, todos: data.todos.map((t) => (t.id === id ? { ...t, title: text } : t)) };
 }
 
-export function editTask(data: AppData, taskId: string, input: TaskInput): AppData | null {
-  const title = cleanText(input.title);
-  const firstStep = cleanText(input.firstStep);
-  if (!data.current || data.current.id !== taskId || !title || !firstStep) return null;
-  return { ...data, current: { ...data.current, title, firstStep } };
+export function completeTodo(data: AppData, id: string, now: number): AppData | null {
+  const todo = data.todos.find((t) => t.id === id);
+  if (!todo) return null;
+  const record: DoneRecord = { id: todo.id, title: todo.title, doneAt: now };
+  return {
+    ...data,
+    todos: data.todos.filter((t) => t.id !== id),
+    done: [record, ...data.done].slice(0, MAX_DONE),
+  };
 }
 
-export function completeTask(data: AppData, taskId: string, now: number): AppData | null {
-  if (!data.current || data.current.id !== taskId) return null;
-  const record: DoneRecord = { id: data.current.id, title: data.current.title, doneAt: now };
-  return { ...data, current: null, done: [record, ...data.done].slice(0, MAX_DONE) };
+export function removeTodo(data: AppData, id: string): AppData | null {
+  if (!data.todos.some((t) => t.id === id)) return null;
+  return { ...data, todos: data.todos.filter((t) => t.id !== id) };
 }
 
 export function sameData(a: AppData, b: AppData): boolean {

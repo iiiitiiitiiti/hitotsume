@@ -8,7 +8,7 @@ import { Note, Seeds, TechNews, Wikipedia } from "./dashboard/Reads";
 import { loadPlace, type Place } from "./dashboard/settings";
 import { retryHelper, useHelperDown, useRemote } from "./dashboard/useRemote";
 import { forecastUrl, formatDay, parseForecast } from "./dashboard/weather";
-import { completeTask, countToday, editTask, groupDone, nextStep, sameData, startTask, undoTo, type UndoEntry } from "./model";
+import { addTodo, completeTodo, countToday, editTodo, groupDone, removeTodo, sameData, undoTo, type UndoEntry } from "./model";
 import {
   loadData,
   loadDraft,
@@ -18,23 +18,31 @@ import {
   saveData,
   saveDraft,
   saveTheme,
+  LEGACY_KEY,
   STORAGE_KEY,
   THEME_KEY,
 } from "./store";
-import { STEP_FIELD, TaskForm, TITLE_FIELD } from "./TaskForm";
-import type { AppData, DoneRecord, Draft, Theme } from "./types";
+import { ADD_FIELD, checkId, EDIT_FIELD, editButtonId, TodoList } from "./TodoList";
+import type { AppData, DoneRecord, Draft, Theme, Todo } from "./types";
 import { useNow } from "./useNow";
 
 const storage = localStore();
 
-const NEXT_BUTTON = "button-next";
-const EDIT_BUTTON = "button-edit";
 const TOAST_MS = 8000;
 const THEME_COLOR: Record<Theme, string> = { light: "#EEF0F2", dark: "#11161B" };
 
 type Toast = { id: number; text: string; undo?: UndoEntry };
 
-const focusLater = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+/** 行き先が無いとき（書き直し中の行・止めた足す欄）は、足す欄か一覧の最後の丸へ */
+const focusLater = (id: string) =>
+  requestAnimationFrame(() => {
+    const el = document.getElementById(id);
+    if (el && !(el instanceof HTMLInputElement && el.disabled)) return el.focus();
+    const add = document.getElementById(ADD_FIELD);
+    if (add instanceof HTMLInputElement && !add.disabled) return add.focus();
+    const checks = document.querySelectorAll<HTMLElement>(".todo__check");
+    checks[checks.length - 1]?.focus();
+  });
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -44,7 +52,7 @@ export function App() {
   const [data, setData] = useState<AppData>(() => loadData(storage));
   /** 保存できないブラウザでは、これが最新のデータになる */
   const memory = useRef(data);
-  const [draft, setDraftState] = useState<Draft | null>(() => loadDraft());
+  const [draft, setDraftState] = useState<Draft>(() => loadDraft() ?? { add: "", edit: null });
   const [toast, setToast] = useState<Toast | null>(null);
   const [toastPaused, setToastPaused] = useState(false);
   const toastSeq = useRef(0);
@@ -80,14 +88,7 @@ export function App() {
     false,
   );
 
-  const current = data.current;
-  const mode: Draft["mode"] | "view" = !current
-    ? "start"
-    : draft && draft.mode !== "start" && draft.taskId === current.id
-      ? draft.mode
-      : "view";
-  const formTitle = draft && draft.mode === mode ? draft.title : "";
-  const formStep = draft && draft.mode === mode ? draft.firstStep : "";
+  const todos = data.todos;
 
   const readLatest = () => (storage ? loadData(storage) : memory.current);
 
@@ -97,7 +98,7 @@ export function App() {
     setToast({ id: toastSeq.current, ...next });
   };
 
-  const setDraft = (next: Draft | null) => {
+  const setDraft = (next: Draft) => {
     setDraftState(next);
     saveDraft(next);
   };
@@ -108,21 +109,33 @@ export function App() {
     if (storage && !saveData(next, storage)) show({ text: "保存できませんでした。ブラウザの空き容量を確かめてください" });
   };
 
-  /** 最新のデータに操作を当てる。ほかのタブで前提が変わっていたら何もせず最新を映す */
-  const apply = (run: (latest: AppData) => AppData | null, text: string, focusId: string, celebrate = false) => {
+  /**
+   * 最新のデータに操作を当てる。ほかのタブで前提が変わっていたら何もせず最新を映す。
+   * text が空なら知らせを出さない（足したときは一覧に出るので足りる）
+   */
+  const apply = (
+    run: (latest: AppData) => AppData | null,
+    text: string,
+    focus: (after: AppData) => string,
+    nextDraft: Draft,
+    celebrate = false,
+  ) => {
     const before = readLatest();
     const after = run(before);
-    setDraft(null);
+    // 弾かれたときは書きかけを残す（書き直し中の項目が消えていれば、下の effect が閉じる）
     if (!after) {
       memory.current = before;
       setData(before);
       show({ text: "ほかのタブで変わったので、最新の内容を表示しました" });
       return;
     }
+    setDraft(nextDraft);
     commit(after);
-    show({ text, undo: { before, after } });
+    // 足したときは知らせを出さず、前の操作の「元に戻す」も下げる（足したあとでは戻せないため）
+    if (text) show({ text, undo: { before, after } });
+    else setToast(null);
     if (celebrate) setCelebration((n) => n + 1);
-    focusLater(focusId);
+    focusLater(focus(after));
   };
 
   const undo = () => {
@@ -136,55 +149,48 @@ export function App() {
       return;
     }
     commit(restored);
-    setDraft(null);
     show({ text: "元に戻しました" });
-    focusLater(restored.current ? NEXT_BUTTON : TITLE_FIELD);
+    focusLater(ADD_FIELD);
   };
 
-  const submitStart = () =>
-    apply((d) => startTask(d, { title: formTitle, firstStep: formStep }, newId(), Date.now()), "決めました", NEXT_BUTTON);
-
-  const openNext = () => {
-    if (!current) return;
-    setDraft({ mode: "next", taskId: current.id, title: "", firstStep: "" });
-    focusLater(STEP_FIELD);
+  const focusNear = (index: number) => (after: AppData) => {
+    const next = after.todos[index] ?? after.todos[index - 1];
+    return next ? checkId(next.id) : ADD_FIELD;
   };
 
-  const submitNext = () => {
-    if (!current) return;
-    apply((d) => nextStep(d, current.id, formStep), "次の一手にしました", NEXT_BUTTON);
-  };
+  const add = () =>
+    apply((d) => addTodo(d, draft.add, newId(), Date.now()), "", () => ADD_FIELD, { ...draft, add: "" });
 
-  const openEdit = () => {
-    if (!current) return;
-    setDraft({ mode: "edit", taskId: current.id, title: current.title, firstStep: current.firstStep });
-    focusLater(TITLE_FIELD);
-  };
+  const complete = (id: string) =>
+    apply(
+      (d) => completeTodo(d, id, Date.now()),
+      "済みにしました",
+      focusNear(todos.findIndex((t) => t.id === id)),
+      { ...draft, edit: draft.edit?.id === id ? null : draft.edit },
+      true,
+    );
 
-  const submitEdit = () => {
-    if (!current) return;
-    apply((d) => editTask(d, current.id, { title: formTitle, firstStep: formStep }), "書き直しました", EDIT_BUTTON);
-  };
-
-  const cancel = () => {
-    const back = mode === "next" ? NEXT_BUTTON : EDIT_BUTTON;
-    setDraft(null);
-    focusLater(back);
-  };
-
-  const complete = () => {
-    if (!current) return;
-    apply((d) => completeTask(d, current.id, Date.now()), "済みにしました", TITLE_FIELD, true);
-  };
-
-  const change = (field: "title" | "firstStep", value: string) => {
-    if (mode === "view") return;
-    setDraft({
-      mode,
-      taskId: current?.id ?? null,
-      title: field === "title" ? value : formTitle,
-      firstStep: field === "firstStep" ? value : formStep,
+  const remove = (id: string) =>
+    apply((d) => removeTodo(d, id), "消しました", focusNear(todos.findIndex((t) => t.id === id)), {
+      ...draft,
+      edit: draft.edit?.id === id ? null : draft.edit,
     });
+
+  const startEdit = (todo: Todo) => {
+    setDraft({ ...draft, edit: { id: todo.id, title: todo.title } });
+    focusLater(EDIT_FIELD);
+  };
+
+  const saveEdit = () => {
+    const edit = draft.edit;
+    if (!edit) return;
+    apply((d) => editTodo(d, edit.id, edit.title), "書き直しました", () => editButtonId(edit.id), { ...draft, edit: null });
+  };
+
+  const cancelEdit = () => {
+    const id = draft.edit?.id;
+    setDraft({ ...draft, edit: null });
+    if (id) focusLater(editButtonId(id));
   };
 
   const toggleTheme = () => {
@@ -212,7 +218,7 @@ export function App() {
       setData((prev) => (sameData(prev, latest) ? prev : latest));
     };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY || e.key === null) refresh();
+      if (e.key === STORAGE_KEY || e.key === LEGACY_KEY || e.key === null) refresh();
       if (e.key === THEME_KEY || e.key === null) setTheme(loadTheme(storage));
     };
     const onVisibility = () => {
@@ -226,15 +232,14 @@ export function App() {
     };
   }, []);
 
-  // ほかのタブで今やることが変わり、書きかけの前提が無くなったら捨てる
+  // ほかのタブで書き直している項目が無くなったら、書き直しの欄を閉じる
   useEffect(() => {
-    if (!draft) return;
-    const stale = draft.mode === "start" ? current !== null : draft.taskId !== current?.id;
-    if (stale) {
-      setDraftState(null);
-      saveDraft(null);
+    if (draft.edit && !todos.some((t) => t.id === draft.edit?.id)) {
+      const next = { ...draft, edit: null };
+      setDraftState(next);
+      saveDraft(next);
     }
-  }, [draft, current]);
+  }, [draft, todos]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -247,24 +252,18 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [toast, toastPaused]);
 
-  // キー操作。入力欄の中では効かせない（Ctrl+Z も入力欄では文字の取り消しのまま）
+  // 元に戻す（Ctrl+Z）。入力欄の中では文字の取り消しのまま
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      const key = e.key.toLowerCase();
-      // 使い方や済んだことの枠を開いている間は、裏の今やることを動かさない（元に戻すも含む）
+      // 使い方や済んだことの枠を開いている間は、裏の今やることを動かさない
       if (help.current?.open || doneBox.current?.open) return;
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === "z") {
-        if (isTyping(e.target) || !toast?.undo) return;
-        e.preventDefault();
-        undo();
-        return;
-      }
-      if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey || e.repeat || mode !== "view") return;
-      const action = { n: openNext, d: complete, e: openEdit }[key];
-      if (!action) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "z") return;
+      // 足す欄が空なら効かせる（最後の1件を済み・消すとフォーカスが足す欄へ移るため）
+      const emptyAdd = e.target instanceof HTMLInputElement && e.target.id === ADD_FIELD && e.target.value === "";
+      if ((isTyping(e.target) && !emptyAdd) || !toast?.undo) return;
       e.preventDefault();
-      action();
+      undo();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -273,47 +272,27 @@ export function App() {
   const endCelebration = useCallback(() => setCelebration(0), []);
   const today = countToday(data.done, now);
 
-  const taskBox =
-    mode === "view" && current ? (
-      <section className="box task" aria-labelledby="task-heading">
-        <div className="box__heading">
-          <h2 id="task-heading">今やること</h2>
-          <Tally today={today} onOpen={openDone} />
-        </div>
-        <p className="task__title">{current.title}</p>
-        <p key={current.firstStep} className="task__step">
-          {current.firstStep}
-        </p>
-        <div className="task__foot">
-          <button id={NEXT_BUTTON} type="button" className="pill pill--go" onClick={openNext} aria-keyshortcuts="N">
-            一手済んだ <kbd>N</kbd>
-          </button>
-          <button type="button" className="pill" onClick={complete} aria-keyshortcuts="D">
-            全部済んだ <kbd>D</kbd>
-          </button>
-          <button id={EDIT_BUTTON} type="button" className="pill" onClick={openEdit} aria-keyshortcuts="E">
-            書き直す <kbd>E</kbd>
-          </button>
-        </div>
-      </section>
-    ) : (
-      <section className="box task" aria-labelledby="task-heading">
-        <div className="box__heading">
-          <h2 id="task-heading">今やること</h2>
-          <Tally today={today} onOpen={openDone} />
-        </div>
-        {mode === "next" && current && <p className="task__title">{current.title}</p>}
-        <TaskForm
-          key={mode}
-          mode={mode === "view" ? "start" : mode}
-          title={formTitle}
-          firstStep={formStep}
-          onChange={change}
-          onSubmit={mode === "next" ? submitNext : mode === "edit" ? submitEdit : submitStart}
-          onCancel={mode === "start" ? undefined : cancel}
-        />
-      </section>
-    );
+  const taskBox = (
+    <section className="box task" aria-labelledby="task-heading">
+      <div className="box__heading">
+        <h2 id="task-heading">今やること</h2>
+        <Tally today={today} onOpen={openDone} />
+      </div>
+      <TodoList
+        todos={todos}
+        add={draft.add}
+        edit={draft.edit}
+        onAddChange={(value) => setDraft({ ...draft, add: value })}
+        onAdd={add}
+        onComplete={complete}
+        onRemove={remove}
+        onEditStart={startEdit}
+        onEditChange={(value) => draft.edit && setDraft({ ...draft, edit: { ...draft.edit, title: value } })}
+        onEditSave={saveEdit}
+        onEditCancel={cancelEdit}
+      />
+    </section>
+  );
 
   return (
     <div className="app">

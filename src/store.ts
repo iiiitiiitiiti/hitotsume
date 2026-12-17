@@ -1,6 +1,11 @@
-import type { AppData, DoneRecord, Draft, Task, Theme } from "./types";
+import type { AppData, DoneRecord, Draft, Theme, Todo } from "./types";
 
-export const STORAGE_KEY = "hitotsume:v1";
+export const STORAGE_KEY = "hitotsume:v2";
+/**
+ * 版1（今やることを1件だけ持つ形）の置き場。版2が無いときだけ読んで一覧に読み替え、書き込まない。
+ * 同じキーに版2を書くと、入れ替わる前の古いタブが版2を読めずに空から始め、版1で一覧ごと上書きしうるため分けた
+ */
+export const LEGACY_KEY = "hitotsume:v1";
 /** 読めなかった保存データの退避先（次の保存で上書きして消さないため） */
 export const BACKUP_KEY = "hitotsume:unreadable-backup";
 /** public/theme.js も同じキーを読む */
@@ -8,10 +13,11 @@ export const THEME_KEY = "hitotsume:theme";
 /** 書きかけの文。タブごとに残したいので sessionStorage に置く */
 export const DRAFT_KEY = "hitotsume:draft";
 export const MAX_DONE = 500;
+export const MAX_TODOS = 50;
 export const MAX_TEXT = 200;
 
 export function emptyData(): AppData {
-  return { version: 1, current: null, done: [] };
+  return { version: 2, todos: [], done: [] };
 }
 
 export function newId(): string {
@@ -28,11 +34,11 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-function toTask(v: unknown): Task | null {
+function toTodo(v: unknown): Todo | null {
   if (!isObj(v)) return null;
-  const { id, title, firstStep, createdAt } = v;
-  if (!isText(id) || !isText(title) || !isText(firstStep) || !isTime(createdAt)) return null;
-  return { id, title, firstStep, createdAt };
+  const { id, title, createdAt } = v;
+  if (!isText(id) || !isText(title) || !isTime(createdAt)) return null;
+  return { id, title, createdAt };
 }
 
 function toDone(v: unknown): DoneRecord | null {
@@ -42,7 +48,10 @@ function toDone(v: unknown): DoneRecord | null {
   return { id, title, doneAt };
 }
 
-/** 形が違えば null。済んだ記録は壊れた項目だけ捨てる */
+/**
+ * 形が違えば null。壊れた項目だけ捨てる。
+ * 版1（今やることを1件だけ持つ形）は、その1件を一覧の先頭に読み替える。最初の一手の文は捨てる
+ */
 export function parseData(raw: string): AppData | null {
   let v: unknown;
   try {
@@ -50,11 +59,19 @@ export function parseData(raw: string): AppData | null {
   } catch {
     return null;
   }
-  if (!isObj(v) || v.version !== 1 || !Array.isArray(v.done)) return null;
-  const current = v.current == null ? null : toTask(v.current);
-  if (v.current != null && current === null) return null;
+  if (!isObj(v) || !Array.isArray(v.done)) return null;
+  let todos: Todo[];
+  if (v.version === 2 && Array.isArray(v.todos)) {
+    todos = v.todos.map(toTodo).filter((t): t is Todo => t !== null);
+  } else if (v.version === 1) {
+    const current = v.current == null ? null : toTodo(v.current);
+    if (v.current != null && current === null) return null;
+    todos = current ? [current] : [];
+  } else {
+    return null;
+  }
   const done = v.done.map(toDone).filter((d): d is DoneRecord => d !== null).slice(0, MAX_DONE);
-  return { version: 1, current, done };
+  return { version: 2, todos: todos.slice(0, MAX_TODOS), done };
 }
 
 function storageOf(kind: "local" | "session"): Storage | null {
@@ -78,7 +95,7 @@ export function loadData(storage: Storage | null = localStore()): AppData {
   if (!storage) return emptyData();
   let raw: string | null;
   try {
-    raw = storage.getItem(STORAGE_KEY);
+    raw = storage.getItem(STORAGE_KEY) ?? storage.getItem(LEGACY_KEY);
   } catch {
     return emptyData();
   }
@@ -119,16 +136,16 @@ export function saveTheme(theme: Theme, storage: Storage | null = localStore()):
   }
 }
 
-const isMode = (v: unknown): v is Draft["mode"] => v === "start" || v === "next" || v === "edit";
-
+// 版1の書きかけ（mode・firstStep の形）は読まない
 export function loadDraft(storage: Storage | null = storageOf("session")): Draft | null {
   try {
     const raw = storage?.getItem(DRAFT_KEY);
     if (!raw) return null;
     const v: unknown = JSON.parse(raw);
-    if (!isObj(v) || !isMode(v.mode) || typeof v.title !== "string" || typeof v.firstStep !== "string") return null;
-    const taskId = typeof v.taskId === "string" ? v.taskId : null;
-    return { mode: v.mode, taskId, title: v.title, firstStep: v.firstStep };
+    if (!isObj(v) || typeof v.add !== "string") return null;
+    const e = v.edit;
+    const edit = isObj(e) && typeof e.id === "string" && typeof e.title === "string" ? { id: e.id, title: e.title } : null;
+    return { add: v.add, edit };
   } catch {
     return null;
   }
@@ -136,7 +153,7 @@ export function loadDraft(storage: Storage | null = storageOf("session")): Draft
 
 export function saveDraft(draft: Draft | null, storage: Storage | null = storageOf("session")): void {
   try {
-    if (draft) storage?.setItem(DRAFT_KEY, JSON.stringify(draft));
+    if (draft && (draft.add !== "" || draft.edit)) storage?.setItem(DRAFT_KEY, JSON.stringify(draft));
     else storage?.removeItem(DRAFT_KEY);
   } catch {
     // 書きかけが残らないだけなので無視する
@@ -146,5 +163,5 @@ export function saveDraft(draft: Draft | null, storage: Storage | null = storage
 /** 書きかけの文があるか。あるうちはアプリの更新で再読み込みしない */
 export function hasDraft(storage: Storage | null = storageOf("session")): boolean {
   const draft = loadDraft(storage);
-  return draft !== null && (draft.title.trim() !== "" || draft.firstStep.trim() !== "");
+  return draft !== null && (draft.add.trim() !== "" || draft.edit !== null);
 }

@@ -1,48 +1,63 @@
 import { describe, expect, it } from "vitest";
-import { completeTask, countToday, editTask, groupDone, nextStep, startTask, undoTo } from "../src/model";
+import { addTodo, completeTodo, countToday, editTodo, groupDone, removeTodo, undoTo } from "../src/model";
+import { MAX_TODOS } from "../src/store";
 import type { AppData } from "../src/types";
 
-const empty = (): AppData => ({ version: 1, current: null, done: [] });
+const empty = (): AppData => ({ version: 2, todos: [], done: [] });
+const two = () => addTodo(addTodo(empty(), "a", "t1", 1)!, "b", "t2", 2)!;
 
-describe("startTask", () => {
-  it("今やることと最初の一手を入れる（空白は整える）", () => {
-    const next = startTask(empty(), { title: " 見積もり ", firstStep: "サイト\nを開く" }, "t1", 10);
-    expect(next?.current).toEqual({ id: "t1", title: "見積もり", firstStep: "サイト を開く", createdAt: 10 });
+describe("addTodo", () => {
+  it("足した順に下へ並ぶ（空白は整える）", () => {
+    const next = addTodo(two(), " 見積もり\nを頼む ", "t3", 3);
+    expect(next?.todos.map((t) => t.title)).toEqual(["a", "b", "見積もり を頼む"]);
+    expect(next?.todos[2]).toEqual({ id: "t3", title: "見積もり を頼む", createdAt: 3 });
   });
-  it("ほかのタブで先に決まっていたら null", () => {
-    const busy = startTask(empty(), { title: "a", firstStep: "b" }, "t1", 1)!;
-    expect(startTask(busy, { title: "c", firstStep: "d" }, "t2", 2)).toBeNull();
+  it("空白だけなら null", () => {
+    expect(addTodo(empty(), "   ", "t1", 1)).toBeNull();
+  });
+  it("上限に達していたら null", () => {
+    let d = empty();
+    for (let i = 0; i < MAX_TODOS; i++) d = addTodo(d, `x${i}`, `t${i}`, i)!;
+    expect(addTodo(d, "y", "over", 99)).toBeNull();
   });
 });
 
-describe("nextStep / editTask", () => {
-  const base = startTask(empty(), { title: "a", firstStep: "b" }, "t1", 1)!;
-  it("一手を差し替える", () => {
-    expect(nextStep(base, "t1", "c")?.current?.firstStep).toBe("c");
+describe("editTodo / removeTodo", () => {
+  it("その項目だけ書き直す", () => {
+    expect(editTodo(two(), "t2", "c")?.todos.map((t) => t.title)).toEqual(["a", "c"]);
   });
-  it("書き直す", () => {
-    expect(editTask(base, "t1", { title: "x", firstStep: "y" })?.current).toMatchObject({ title: "x", firstStep: "y" });
+  it("その項目だけ消す。記録には入れない", () => {
+    const next = removeTodo(two(), "t1")!;
+    expect(next.todos.map((t) => t.id)).toEqual(["t2"]);
+    expect(next.done).toEqual([]);
   });
-  it("別のタスクに変わっていたら null", () => {
-    expect(nextStep(base, "other", "c")).toBeNull();
-    expect(editTask(base, "other", { title: "x", firstStep: "y" })).toBeNull();
+  it("ほかのタブで消えていたら null", () => {
+    expect(editTodo(two(), "gone", "c")).toBeNull();
+    expect(removeTodo(two(), "gone")).toBeNull();
+  });
+  it("書き直しが空白だけなら null", () => {
+    expect(editTodo(two(), "t1", " ")).toBeNull();
   });
 });
 
-describe("completeTask と undoTo", () => {
-  const base = startTask(empty(), { title: "a", firstStep: "b" }, "t1", 1)!;
-  it("済みにすると記録の先頭に入り、今やることは空になる", () => {
-    const done = completeTask(base, "t1", 99)!;
-    expect(done.current).toBeNull();
+describe("completeTodo と undoTo", () => {
+  it("済みにすると一覧から消え、記録の先頭に入る", () => {
+    const done = completeTodo(two(), "t1", 99)!;
+    expect(done.todos.map((t) => t.id)).toEqual(["t2"]);
     expect(done.done[0]).toEqual({ id: "t1", title: "a", doneAt: 99 });
   });
+  it("ほかのタブで消えていたら null", () => {
+    expect(completeTodo(two(), "gone", 99)).toBeNull();
+  });
   it("直後なら元に戻せる", () => {
-    const done = completeTask(base, "t1", 99)!;
+    const base = two();
+    const done = completeTodo(base, "t1", 99)!;
     expect(undoTo(done, { before: base, after: done })).toEqual(base);
   });
   it("ほかのタブで変わったあとは戻さない", () => {
-    const done = completeTask(base, "t1", 99)!;
-    const other = startTask(done, { title: "c", firstStep: "d" }, "t2", 100)!;
+    const base = two();
+    const done = completeTodo(base, "t1", 99)!;
+    const other = addTodo(done, "c", "t3", 100)!;
     expect(undoTo(other, { before: base, after: done })).toBeNull();
   });
 });
