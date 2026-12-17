@@ -12,8 +12,8 @@ import { checkDay, isPrTitle, isPublicUrl, keepNote, parseNoteApi, parseNoteTags
 
 export const PORT = 47615;
 // 2: note を {order, items} で返す・/calendar に date を足した。3: /icon を足した。4: /usage に取った時刻 at を足した。
-// 5: 保存の控え（GET・POST /backup）を足した
-const VERSION = "5";
+// 5: 保存の控え（GET・POST /backup）を足した。6: 使用量のログインが切れたら Claude Code に延ばしてもらう
+const VERSION = "6";
 // 手元の開発ページは HITOTSUME_DEV=1 のときだけ許す。ふだんは別プロジェクトの開発ページから読まれないようにする
 const ALLOWED_ORIGINS = new Set([
   "https://iiiitiiitiiti.github.io",
@@ -25,6 +25,7 @@ const TECHNEWS_DIR = process.env.HITOTSUME_TECHNEWS_DIR ?? "G:\\マイドライ�
 const SEEDS_DIR = process.env.HITOTSUME_SEEDS_DIR ?? "G:\\マイドライブ\\クイズ\\Claude資料\\作問の種";
 const BACKUP_DIR = process.env.HITOTSUME_BACKUP_DIR ?? join(homedir(), ".hitotsume", "backups");
 const CREDENTIALS = join(homedir(), ".claude", ".credentials.json");
+const CLAUDE_EXE = join(homedir(), ".local", "bin", "claude.exe");
 const OUTLOOK_SCRIPT = fileURLToPath(new URL("./outlook-today.ps1", import.meta.url));
 
 /** at: 係が取りに行った時刻（ISO）。控えを返すときも取った時刻のまま */
@@ -148,23 +149,48 @@ async function loadNote(tagName: string): Promise<Result> {
   return { ok: true, data: { order: "new", items: parseNoteRss(await res.text(), 5) } };
 }
 
-/** Claude の使用量。この PC に保存済みのログインを読むだけで、書き換え・期限の延長はしない */
-async function loadUsage(): Promise<Result> {
-  let token: string | undefined;
-  let expiresAt = 0;
+type Login = { token?: string; expiresAt: number };
+
+async function readLogin(): Promise<Login | null> {
   try {
     const cred = JSON.parse(await readFile(CREDENTIALS, "utf8")) as {
       claudeAiOauth?: { accessToken?: string; expiresAt?: number };
     };
-    token = cred.claudeAiOauth?.accessToken;
-    expiresAt = cred.claudeAiOauth?.expiresAt ?? 0;
+    return { token: cred.claudeAiOauth?.accessToken, expiresAt: cred.claudeAiOauth?.expiresAt ?? 0 };
   } catch {
-    return { ok: false, reason: "no_login" };
+    return null;
   }
-  if (!token) return { ok: false, reason: "no_login" };
-  if (expiresAt && expiresAt < Date.now() + 60_000) return { ok: false, reason: "expired" };
+}
+
+const expired = (l: Login) => l.expiresAt > 0 && l.expiresAt < Date.now() + 60_000;
+
+let lastRenew = 0;
+
+/**
+ * 保存済みのログインが切れたら、持ち主の Claude Code に延ばしてもらう（`claude auth status` を動かすと延びる。2026-12-17 確認）。
+ * 係が自分で更新の手続きをしないのは、ログインを回すのは Claude Code に任せ、両者で取り合わないため。
+ * Claude のアプリから起動された係でもこの PC のログインを使わせるよう、アプリが渡す環境変数を外す。10分に1回まで。
+ */
+function renewLogin(): Promise<void> {
+  if (Date.now() - lastRenew < 10 * 60_000) return Promise.resolve();
+  lastRenew = Date.now();
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC)/i.test(k)));
+  return new Promise((resolve) => {
+    execFile(CLAUDE_EXE, ["auth", "status"], { env, timeout: 30_000, windowsHide: true }, () => resolve());
+  });
+}
+
+/** Claude の使用量。この PC に保存済みのログインを読む。切れていれば Claude Code に延ばしてもらってから読み直す */
+async function loadUsage(): Promise<Result> {
+  let login = await readLogin();
+  if (login && (!login.token || expired(login))) {
+    await renewLogin();
+    login = await readLogin();
+  }
+  if (!login?.token) return { ok: false, reason: "no_login" };
+  if (expired(login)) return { ok: false, reason: "expired" };
   const res = await fetch("https://api.anthropic.com/api/oauth/usage", {
-    headers: { Authorization: `Bearer ${token}`, "anthropic-beta": "oauth-2025-04-20" },
+    headers: { Authorization: `Bearer ${login.token}`, "anthropic-beta": "oauth-2025-04-20" },
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) return { ok: false, reason: res.status === 401 ? "expired" : "fetch_failed" };
