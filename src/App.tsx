@@ -8,7 +8,19 @@ import { Note, Seeds, TechNews, Wikipedia } from "./dashboard/Reads";
 import { loadPlace, type Place } from "./dashboard/settings";
 import { retryHelper, useHelperDown, useRemote } from "./dashboard/useRemote";
 import { forecastUrl, formatDay, parseForecast } from "./dashboard/weather";
-import { addTodo, completeTodo, countToday, editTodo, groupDone, removeTodo, sameData, undoTo, type UndoEntry } from "./model";
+import {
+  addTodo,
+  completeTodo,
+  countToday,
+  cyclePriority,
+  editTodo,
+  groupDone,
+  removeTodo,
+  sameData,
+  sortTodos,
+  undoTo,
+  type UndoEntry,
+} from "./model";
 import {
   loadData,
   loadDraft,
@@ -22,7 +34,7 @@ import {
   STORAGE_KEY,
   THEME_KEY,
 } from "./store";
-import { ADD_FIELD, checkId, EDIT_FIELD, editButtonId, TodoList } from "./TodoList";
+import { ADD_FIELD, checkId, EDIT_FIELD, editButtonId, priorityId, TodoList } from "./TodoList";
 import type { AppData, DoneRecord, Draft, Theme, Todo } from "./types";
 import { useNow } from "./useNow";
 
@@ -52,7 +64,7 @@ export function App() {
   const [data, setData] = useState<AppData>(() => loadData(storage));
   /** 保存できないブラウザでは、これが最新のデータになる */
   const memory = useRef(data);
-  const [draft, setDraftState] = useState<Draft>(() => loadDraft() ?? { add: "", edit: null });
+  const [draft, setDraftState] = useState<Draft>(() => loadDraft() ?? { add: "", addDue: "", edit: null });
   const [toast, setToast] = useState<Toast | null>(null);
   const [toastPaused, setToastPaused] = useState(false);
   const toastSeq = useRef(0);
@@ -88,7 +100,7 @@ export function App() {
     false,
   );
 
-  const todos = data.todos;
+  const todos = sortTodos(data.todos);
 
   const readLatest = () => (storage ? loadData(storage) : memory.current);
 
@@ -154,12 +166,19 @@ export function App() {
   };
 
   const focusNear = (index: number) => (after: AppData) => {
-    const next = after.todos[index] ?? after.todos[index - 1];
+    const list = sortTodos(after.todos);
+    const next = list[index] ?? list[index - 1];
     return next ? checkId(next.id) : ADD_FIELD;
   };
 
   const add = () =>
-    apply((d) => addTodo(d, draft.add, newId(), Date.now()), "", () => ADD_FIELD, { ...draft, add: "" });
+    apply((d) => addTodo(d, { title: draft.add, due: draft.addDue }, newId(), Date.now()), "", () => ADD_FIELD, {
+      ...draft,
+      add: "",
+      addDue: "",
+    });
+
+  const priority = (id: string) => apply((d) => cyclePriority(d, id), "", () => priorityId(id), draft);
 
   const complete = (id: string) =>
     apply(
@@ -177,14 +196,14 @@ export function App() {
     });
 
   const startEdit = (todo: Todo) => {
-    setDraft({ ...draft, edit: { id: todo.id, title: todo.title } });
+    setDraft({ ...draft, edit: { id: todo.id, title: todo.title, due: todo.due ?? "" } });
     focusLater(EDIT_FIELD);
   };
 
   const saveEdit = () => {
     const edit = draft.edit;
     if (!edit) return;
-    apply((d) => editTodo(d, edit.id, edit.title), "書き直しました", () => editButtonId(edit.id), { ...draft, edit: null });
+    apply((d) => editTodo(d, edit.id, { title: edit.title, due: edit.due }), "書き直しました", () => editButtonId(edit.id), { ...draft, edit: null });
   };
 
   const cancelEdit = () => {
@@ -280,14 +299,17 @@ export function App() {
       </div>
       <TodoList
         todos={todos}
+        today={new Date(now).toLocaleDateString("sv-SE")}
         add={draft.add}
+        addDue={draft.addDue}
         edit={draft.edit}
-        onAddChange={(value) => setDraft({ ...draft, add: value })}
+        onAddChange={(field, value) => setDraft(field === "title" ? { ...draft, add: value } : { ...draft, addDue: value })}
+        onPriority={priority}
         onAdd={add}
         onComplete={complete}
         onRemove={remove}
         onEditStart={startEdit}
-        onEditChange={(value) => draft.edit && setDraft({ ...draft, edit: { ...draft.edit, title: value } })}
+        onEditChange={(field, value) => draft.edit && setDraft({ ...draft, edit: { ...draft.edit, [field]: value } })}
         onEditSave={saveEdit}
         onEditCancel={cancelEdit}
       />

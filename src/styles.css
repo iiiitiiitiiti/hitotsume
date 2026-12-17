@@ -733,18 +733,19 @@ kbd {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: var(--s-12);
-  padding: var(--s-8) 0;
+  gap: var(--s-8);
+  padding: var(--s-4) 0;
 }
 
 .todo__check {
   display: grid;
   flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
   padding: 0;
-  border: 2px solid var(--sub);
+  border: 1.5px solid var(--sub);
   border-radius: 50%;
   background: none;
   color: transparent;
@@ -765,27 +766,76 @@ kbd {
   transform: scale(0.88);
 }
 
-.todo__title {
+.todo__priority {
+  flex: none;
+  min-width: 22px;
+  margin-top: 1px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  color: var(--sub);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.todo__priority--high {
+  border-color: var(--now);
+  background: var(--now);
+  color: #fff;
+}
+
+.todo__priority--low {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.todo__body {
+  display: grid;
   flex: 1;
   min-width: 0;
-  font-size: 1.05rem;
+}
+
+.todo__title {
+  font-size: 0.92rem;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.todo__due {
+  color: var(--sub);
+  font-size: 0.75rem;
+}
+
+.todo__due--today {
+  color: var(--now);
+  font-weight: 700;
+}
+
+.todo__due--over {
+  color: var(--error);
+  font-weight: 700;
+}
+
+.todo__date {
+  font-size: 0.85rem;
 }
 
 /* 書き直す・消すは、触れた行だけに題名の右端へ重ねて出す（触れられない画面では常に出す） */
 .todo__actions {
   position: absolute;
-  top: var(--s-8);
+  top: var(--s-4);
   right: 0;
   display: flex;
   gap: var(--s-12);
   padding: 0 0 0 var(--s-16);
   background: linear-gradient(to right, transparent, var(--card) var(--s-16));
-  line-height: 1.75;
+  font-size: 0.8rem;
+  line-height: 1.65;
   color: var(--sub);
-  font-size: 0.85rem;
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -808,26 +858,49 @@ kbd {
 .todo__edit {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-8);
 }
 
-.todo-add {
+.todo__edit > .mini-input:first-child {
+  flex: 1 1 100%;
+}
+
+.todo__edit-actions {
   display: flex;
   gap: var(--s-8);
 }
 
+/* 1段目に題名、2段目に期限と「足す」。箱が狭いと1段では題名の欄が潰れる */
+.todo-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-8);
+}
+
 .todo-add .field__input {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
 }
 
 .todo-add .pill {
-  min-height: 44px;
+  margin-left: auto;
 }
 
+.todo-add .pill {
+  min-height: 38px;
+}
 
-
+.todo-add .todo__date,
+.todo__edit .todo__date {
+  flex: none;
+  width: 9.5em;
+  min-height: 38px;
+  font-size: 0.85rem;
+  padding-right: var(--s-8);
+  padding-left: var(--s-8);
+}
 
 /* 見出しの右に置く。押すと済んだことの一覧が開く */
 .tally {
@@ -880,11 +953,6 @@ kbd {
   font-size: 1.15rem;
   line-height: 1;
 }
-
-
-
-
-
 
 .field__input {
   width: 100%;

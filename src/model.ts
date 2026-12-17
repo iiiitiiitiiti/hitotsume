@@ -1,5 +1,5 @@
-import { cleanText, MAX_DONE, MAX_TODOS } from "./store";
-import type { AppData, DoneRecord } from "./types";
+import { cleanText, isDay, MAX_DONE, MAX_TODOS } from "./store";
+import type { AppData, DoneRecord, Priority, Todo } from "./types";
 
 /*
  * 状態を変える操作。どれも保存済みの最新データを受け取り、新しいデータを返す。
@@ -7,16 +7,47 @@ import type { AppData, DoneRecord } from "./types";
  * 空欄や件数の上限のような入力の誤りは画面側で先に弾く。
  */
 
-export function addTodo(data: AppData, title: string, id: string, now: number): AppData | null {
-  const text = cleanText(title);
-  if (!text || data.todos.length >= MAX_TODOS) return null;
-  return { ...data, todos: [...data.todos, { id, title: text, createdAt: now }] };
+export type TodoInput = { title: string; due: string };
+
+/** 期限を付け替える。空や読めない日付なら外す */
+function withDue(todo: Todo, due: string): Todo {
+  const { due: _old, ...rest } = todo;
+  return isDay(due) ? { ...rest, due } : rest;
 }
 
-export function editTodo(data: AppData, id: string, title: string): AppData | null {
-  const text = cleanText(title);
-  if (!text || !data.todos.some((t) => t.id === id)) return null;
-  return { ...data, todos: data.todos.map((t) => (t.id === id ? { ...t, title: text } : t)) };
+export function addTodo(data: AppData, input: TodoInput, id: string, now: number): AppData | null {
+  const title = cleanText(input.title);
+  if (!title || data.todos.length >= MAX_TODOS) return null;
+  return { ...data, todos: [...data.todos, withDue({ id, title, createdAt: now, priority: "mid" }, input.due)] };
+}
+
+export function editTodo(data: AppData, id: string, input: TodoInput): AppData | null {
+  const title = cleanText(input.title);
+  if (!title || !data.todos.some((t) => t.id === id)) return null;
+  return { ...data, todos: data.todos.map((t) => (t.id === id ? withDue({ ...t, title }, input.due) : t)) };
+}
+
+export const NEXT_PRIORITY: Record<Priority, Priority> = { high: "mid", mid: "low", low: "high" };
+
+export function cyclePriority(data: AppData, id: string): AppData | null {
+  if (!data.todos.some((t) => t.id === id)) return null;
+  return { ...data, todos: data.todos.map((t) => (t.id === id ? { ...t, priority: NEXT_PRIORITY[t.priority] } : t)) };
+}
+
+const RANK: Record<Priority, number> = { high: 0, mid: 1, low: 2 };
+
+/** 画面の並び。優先度の高い順、同じ中では期限の近い順（期限なしは後ろ）、それも同じなら足した順 */
+export function sortTodos(todos: Todo[]): Todo[] {
+  return todos
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => {
+      const p = RANK[a.t.priority] - RANK[b.t.priority];
+      if (p !== 0) return p;
+      const ad = a.t.due ?? "9999-99-99";
+      const bd = b.t.due ?? "9999-99-99";
+      return ad < bd ? -1 : ad > bd ? 1 : a.i - b.i;
+    })
+    .map(({ t }) => t);
 }
 
 export function completeTodo(data: AppData, id: string, now: number): AppData | null {

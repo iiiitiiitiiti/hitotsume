@@ -1,4 +1,4 @@
-import type { AppData, DoneRecord, Draft, Theme, Todo } from "./types";
+import type { AppData, DoneRecord, Draft, Priority, Theme, Todo } from "./types";
 
 export const STORAGE_KEY = "hitotsume:v2";
 /**
@@ -34,11 +34,24 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
+const isPriority = (v: unknown): v is Priority => v === "high" || v === "mid" || v === "low";
+
+/** 暦にある YYYY-MM-DD だけ通す */
+export function isDay(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
+
+/** 優先度が無い・読めないものは「中」、期限が読めないものは期限なしにする（優先度と期限は後から足した） */
 function toTodo(v: unknown): Todo | null {
   if (!isObj(v)) return null;
   const { id, title, createdAt } = v;
   if (!isText(id) || !isText(title) || !isTime(createdAt)) return null;
-  return { id, title, createdAt };
+  const todo: Todo = { id, title, createdAt, priority: isPriority(v.priority) ? v.priority : "mid" };
+  if (isDay(v.due)) todo.due = v.due;
+  return todo;
 }
 
 function toDone(v: unknown): DoneRecord | null {
@@ -144,8 +157,11 @@ export function loadDraft(storage: Storage | null = storageOf("session")): Draft
     const v: unknown = JSON.parse(raw);
     if (!isObj(v) || typeof v.add !== "string") return null;
     const e = v.edit;
-    const edit = isObj(e) && typeof e.id === "string" && typeof e.title === "string" ? { id: e.id, title: e.title } : null;
-    return { add: v.add, edit };
+    const edit =
+      isObj(e) && typeof e.id === "string" && typeof e.title === "string"
+        ? { id: e.id, title: e.title, due: isDay(e.due) ? e.due : "" }
+        : null;
+    return { add: v.add, addDue: isDay(v.addDue) ? v.addDue : "", edit };
   } catch {
     return null;
   }
@@ -153,7 +169,7 @@ export function loadDraft(storage: Storage | null = storageOf("session")): Draft
 
 export function saveDraft(draft: Draft | null, storage: Storage | null = storageOf("session")): void {
   try {
-    if (draft && (draft.add !== "" || draft.edit)) storage?.setItem(DRAFT_KEY, JSON.stringify(draft));
+    if (draft && (draft.add !== "" || draft.addDue !== "" || draft.edit)) storage?.setItem(DRAFT_KEY, JSON.stringify(draft));
     else storage?.removeItem(DRAFT_KEY);
   } catch {
     // 書きかけが残らないだけなので無視する

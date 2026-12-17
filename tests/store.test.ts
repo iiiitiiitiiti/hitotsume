@@ -20,8 +20,8 @@ import type { AppData } from "../src/types";
 const sample = (): AppData => ({
   version: 2,
   todos: [
-    { id: "t1", title: "見積もりを頼む🏠", createdAt: 1 },
-    { id: "t2", title: "鍵を返す", createdAt: 2 },
+    { id: "t1", title: "見積もりを頼む🏠", createdAt: 1, priority: "high", due: "2026-12-20" },
+    { id: "t2", title: "鍵を返す", createdAt: 2, priority: "mid" },
   ],
   done: [{ id: "t0", title: "前のこと", doneAt: 0 }],
 });
@@ -51,6 +51,10 @@ describe("parseData", () => {
     expect(parseData(JSON.stringify({ ...sample(), version: 3 }))).toBeNull();
     expect(parseData(JSON.stringify({ version: 2, done: [] }))).toBeNull();
   });
+  it("優先度の無い項目は中、読めない期限は外す", () => {
+    const raw = JSON.stringify({ version: 2, todos: [{ id: "a", title: "x", createdAt: 1, priority: "max", due: "12/20" }], done: [] });
+    expect(parseData(raw)?.todos).toEqual([{ id: "a", title: "x", createdAt: 1, priority: "mid" }]);
+  });
   it("壊れた項目だけ捨てる", () => {
     const raw = JSON.stringify({ ...sample(), todos: [{ id: "x", title: "" }, ...sample().todos] });
     expect(parseData(raw)?.todos).toEqual(sample().todos);
@@ -63,7 +67,7 @@ describe("parseData", () => {
     };
     expect(parseData(JSON.stringify(v1))).toEqual({
       version: 2,
-      todos: [{ id: "t1", title: "見積もり", createdAt: 5 }],
+      todos: [{ id: "t1", title: "見積もり", createdAt: 5, priority: "mid" }],
       done: [{ id: "t0", title: "前", doneAt: 0 }],
     });
     expect(parseData(JSON.stringify({ ...v1, current: null }))?.todos).toEqual([]);
@@ -121,15 +125,15 @@ describe("theme", () => {
 
 describe("draft", () => {
   it("書きかけを残して読み戻せる。空になると無くなる", () => {
-    saveDraft({ add: "", edit: { id: "t1", title: "メールを開く" } }, sessionStorage);
-    expect(loadDraft(sessionStorage)).toEqual({ add: "", edit: { id: "t1", title: "メールを開く" } });
+    saveDraft({ add: "", addDue: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20" } }, sessionStorage);
+    expect(loadDraft(sessionStorage)).toEqual({ add: "", addDue: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20" } });
     expect(hasDraft(sessionStorage)).toBe(true);
-    saveDraft({ add: "", edit: null }, sessionStorage);
+    saveDraft({ add: "", addDue: "", edit: null }, sessionStorage);
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
     expect(hasDraft(sessionStorage)).toBe(false);
   });
   it("空白だけの書きかけは書きかけとみなさない", () => {
-    saveDraft({ add: "  ", edit: null }, sessionStorage);
+    saveDraft({ add: "  ", addDue: "", edit: null }, sessionStorage);
     expect(hasDraft(sessionStorage)).toBe(false);
   });
   it("版1の書きかけは読まない", () => {
