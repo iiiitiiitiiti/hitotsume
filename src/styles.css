@@ -709,7 +709,16 @@ kbd {
   font-size: 0.88rem;
 }
 
-/* 今やること */
+/* 今やること。足す欄は一覧の長さによらず箱の下端に置く */
+
+.task {
+  display: flex;
+  flex-direction: column;
+}
+
+.task .todo-add {
+  margin-top: auto;
+}
 
 .todos {
   display: grid;
