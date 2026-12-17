@@ -24,7 +24,5 @@ export type Theme = "light" | "dark";
 /** 書きかけの文。add は足す欄、edit は書き直している項目とその欄の文 */
 export type Draft = {
   add: string;
-  /** 足す欄の期限（YYYY-MM-DD か空） */
-  addDue: string;
-  edit: { id: string; title: string; due: string } | null;
+  edit: { id: string; title: string; due: string; priority: Priority } | null;
 };

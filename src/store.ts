@@ -34,7 +34,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-const isPriority = (v: unknown): v is Priority => v === "high" || v === "mid" || v === "low";
+export const isPriority = (v: unknown): v is Priority => v === "high" || v === "mid" || v === "low";
 
 /** 暦にある YYYY-MM-DD だけ通す */
 export function isDay(v: unknown): v is string {
@@ -159,9 +159,9 @@ export function loadDraft(storage: Storage | null = storageOf("session")): Draft
     const e = v.edit;
     const edit =
       isObj(e) && typeof e.id === "string" && typeof e.title === "string"
-        ? { id: e.id, title: e.title, due: isDay(e.due) ? e.due : "" }
+        ? { id: e.id, title: e.title, due: isDay(e.due) ? e.due : "", priority: isPriority(e.priority) ? e.priority : "mid" }
         : null;
-    return { add: v.add, addDue: isDay(v.addDue) ? v.addDue : "", edit };
+    return { add: v.add, edit };
   } catch {
     return null;
   }
@@ -169,7 +169,7 @@ export function loadDraft(storage: Storage | null = storageOf("session")): Draft
 
 export function saveDraft(draft: Draft | null, storage: Storage | null = storageOf("session")): void {
   try {
-    if (draft && (draft.add !== "" || draft.addDue !== "" || draft.edit)) storage?.setItem(DRAFT_KEY, JSON.stringify(draft));
+    if (draft && (draft.add !== "" || draft.edit)) storage?.setItem(DRAFT_KEY, JSON.stringify(draft));
     else storage?.removeItem(DRAFT_KEY);
   } catch {
     // 書きかけが残らないだけなので無視する

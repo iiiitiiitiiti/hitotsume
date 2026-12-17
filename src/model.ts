@@ -7,7 +7,8 @@ import type { AppData, DoneRecord, Priority, Todo } from "./types";
  * 空欄や件数の上限のような入力の誤りは画面側で先に弾く。
  */
 
-export type TodoInput = { title: string; due: string };
+/** 書き直しの欄の中身。due は YYYY-MM-DD か空 */
+export type TodoInput = { title: string; due: string; priority: Priority };
 
 /** 期限を付け替える。空や読めない日付なら外す */
 function withDue(todo: Todo, due: string): Todo {
@@ -15,21 +16,18 @@ function withDue(todo: Todo, due: string): Todo {
   return isDay(due) ? { ...rest, due } : rest;
 }
 
-export function addTodo(data: AppData, input: TodoInput, id: string, now: number): AppData | null {
-  const title = cleanText(input.title);
-  if (!title || data.todos.length >= MAX_TODOS) return null;
-  return { ...data, todos: [...data.todos, withDue({ id, title, createdAt: now, priority: "mid" }, input.due)] };
+/** 足すときは題名だけ。優先度は中、期限なしで始め、書き直しで付ける */
+export function addTodo(data: AppData, title: string, id: string, now: number): AppData | null {
+  const text = cleanText(title);
+  if (!text || data.todos.length >= MAX_TODOS) return null;
+  return { ...data, todos: [...data.todos, { id, title: text, createdAt: now, priority: "mid" }] };
 }
 
 export function editTodo(data: AppData, id: string, input: TodoInput): AppData | null {
   const title = cleanText(input.title);
   if (!title || !data.todos.some((t) => t.id === id)) return null;
-  return { ...data, todos: data.todos.map((t) => (t.id === id ? withDue({ ...t, title }, input.due) : t)) };
-}
-
-export function setPriority(data: AppData, id: string, priority: Priority): AppData | null {
-  if (!data.todos.some((t) => t.id === id)) return null;
-  return { ...data, todos: data.todos.map((t) => (t.id === id ? { ...t, priority } : t)) };
+  const priority = input.priority;
+  return { ...data, todos: data.todos.map((t) => (t.id === id ? withDue({ ...t, title, priority }, input.due) : t)) };
 }
 
 const RANK: Record<Priority, number> = { high: 0, mid: 1, low: 2 };

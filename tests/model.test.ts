@@ -1,30 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { addTodo, completeTodo, countToday, editTodo, groupDone, removeTodo, setPriority, sortTodos, undoTo } from "../src/model";
+import { addTodo, completeTodo, countToday, editTodo, groupDone, removeTodo, sortTodos, undoTo } from "../src/model";
 import { MAX_TODOS } from "../src/store";
 import type { AppData } from "../src/types";
 
 const empty = (): AppData => ({ version: 2, todos: [], done: [] });
-const two = () => addTodo(addTodo(empty(), { title: "a", due: "" }, "t1", 1)!, { title: "b", due: "" }, "t2", 2)!;
+const two = () => addTodo(addTodo(empty(), "a", "t1", 1)!, "b", "t2", 2)!;
 
 describe("addTodo", () => {
   it("足した順に下へ並ぶ（空白は整える）", () => {
-    const next = addTodo(two(), { title: " 見積もり\nを頼む ", due: "" }, "t3", 3);
+    const next = addTodo(two(), " 見積もり\nを頼む ", "t3", 3);
     expect(next?.todos.map((t) => t.title)).toEqual(["a", "b", "見積もり を頼む"]);
     expect(next?.todos[2]).toEqual({ id: "t3", title: "見積もり を頼む", createdAt: 3, priority: "mid" });
   });
   it("空白だけなら null", () => {
-    expect(addTodo(empty(), { title: "   ", due: "" }, "t1", 1)).toBeNull();
+    expect(addTodo(empty(), "   ", "t1", 1)).toBeNull();
   });
   it("上限に達していたら null", () => {
     let d = empty();
-    for (let i = 0; i < MAX_TODOS; i++) d = addTodo(d, { title: `x${i}`, due: "" }, `t${i}`, i)!;
-    expect(addTodo(d, { title: "y", due: "" }, "over", 99)).toBeNull();
+    for (let i = 0; i < MAX_TODOS; i++) d = addTodo(d, `x${i}`, `t${i}`, i)!;
+    expect(addTodo(d, "y", "over", 99)).toBeNull();
   });
 });
 
 describe("editTodo / removeTodo", () => {
   it("その項目だけ書き直す", () => {
-    expect(editTodo(two(), "t2", { title: "c", due: "" })?.todos.map((t) => t.title)).toEqual(["a", "c"]);
+    expect(editTodo(two(), "t2", { title: "c", due: "", priority: "mid" })?.todos.map((t) => t.title)).toEqual(["a", "c"]);
   });
   it("その項目だけ消す。記録には入れない", () => {
     const next = removeTodo(two(), "t1")!;
@@ -32,25 +32,24 @@ describe("editTodo / removeTodo", () => {
     expect(next.done).toEqual([]);
   });
   it("ほかのタブで消えていたら null", () => {
-    expect(editTodo(two(), "gone", { title: "c", due: "" })).toBeNull();
+    expect(editTodo(two(), "gone", { title: "c", due: "", priority: "mid" })).toBeNull();
     expect(removeTodo(two(), "gone")).toBeNull();
   });
   it("書き直しが空白だけなら null", () => {
-    expect(editTodo(two(), "t1", { title: " ", due: "" })).toBeNull();
+    expect(editTodo(two(), "t1", { title: " ", due: "", priority: "mid" })).toBeNull();
   });
 });
 
 describe("期限と優先度", () => {
-  it("期限は読める日付だけ付き、空にすると外れる", () => {
-    const d = addTodo(empty(), { title: "a", due: "2026-12-20" }, "t1", 1)!;
-    expect(d.todos[0].due).toBe("2026-12-20");
-    expect(addTodo(empty(), { title: "a", due: "2026-02-30" }, "t1", 1)!.todos[0].due).toBeUndefined();
-    expect("due" in editTodo(d, "t1", { title: "a", due: "" })!.todos[0]).toBe(false);
+  it("足すときは優先度 中・期限なしで始まる", () => {
+    expect(addTodo(empty(), "a", "t1", 1)!.todos[0]).toEqual({ id: "t1", title: "a", createdAt: 1, priority: "mid" });
   });
-  it("優先度はその項目だけ選んだものになる", () => {
-    const d = setPriority(two(), "t2", "high")!;
-    expect(d.todos.map((t) => t.priority)).toEqual(["mid", "high"]);
-    expect(setPriority(d, "gone", "low")).toBeNull();
+  it("書き直しで期限と優先度を付け外しする。読めない日付は期限なし", () => {
+    const d = editTodo(two(), "t2", { title: "b", due: "2026-12-20", priority: "high" })!;
+    expect(d.todos[1]).toMatchObject({ priority: "high", due: "2026-12-20" });
+    expect(d.todos[0].priority).toBe("mid");
+    expect("due" in editTodo(d, "t2", { title: "b", due: "", priority: "low" })!.todos[1]).toBe(false);
+    expect(editTodo(d, "t2", { title: "b", due: "2026-02-30", priority: "mid" })!.todos[1].due).toBeUndefined();
   });
   it("並びは優先度→期限の近い順（期限なしは後ろ）→足した順", () => {
     const t = (id: string, priority: "high" | "mid" | "low", due?: string) => ({ id, title: id, createdAt: 0, priority, ...(due ? { due } : {}) });
@@ -76,7 +75,7 @@ describe("completeTodo と undoTo", () => {
   it("ほかのタブで変わったあとは戻さない", () => {
     const base = two();
     const done = completeTodo(base, "t1", 99)!;
-    const other = addTodo(done, { title: "c", due: "" }, "t3", 100)!;
+    const other = addTodo(done, "c", "t3", 100)!;
     expect(undoTo(other, { before: base, after: done })).toBeNull();
   });
 });

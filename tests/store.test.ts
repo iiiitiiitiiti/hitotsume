@@ -125,15 +125,15 @@ describe("theme", () => {
 
 describe("draft", () => {
   it("書きかけを残して読み戻せる。空になると無くなる", () => {
-    saveDraft({ add: "", addDue: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20" } }, sessionStorage);
-    expect(loadDraft(sessionStorage)).toEqual({ add: "", addDue: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20" } });
+    saveDraft({ add: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20", priority: "high" } }, sessionStorage);
+    expect(loadDraft(sessionStorage)).toEqual({ add: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20", priority: "high" } });
     expect(hasDraft(sessionStorage)).toBe(true);
-    saveDraft({ add: "", addDue: "", edit: null }, sessionStorage);
+    saveDraft({ add: "", edit: null }, sessionStorage);
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
     expect(hasDraft(sessionStorage)).toBe(false);
   });
   it("空白だけの書きかけは書きかけとみなさない", () => {
-    saveDraft({ add: "  ", addDue: "", edit: null }, sessionStorage);
+    saveDraft({ add: "  ", edit: null }, sessionStorage);
     expect(hasDraft(sessionStorage)).toBe(false);
   });
   it("版1の書きかけは読まない", () => {

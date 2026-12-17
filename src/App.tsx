@@ -16,12 +16,12 @@ import {
   groupDone,
   removeTodo,
   sameData,
-  setPriority,
   sortTodos,
   undoTo,
   type UndoEntry,
 } from "./model";
 import {
+  isPriority,
   loadData,
   loadDraft,
   loadTheme,
@@ -34,8 +34,8 @@ import {
   STORAGE_KEY,
   THEME_KEY,
 } from "./store";
-import { ADD_FIELD, checkId, EDIT_FIELD, editButtonId, priorityId, TodoList } from "./TodoList";
-import type { AppData, DoneRecord, Draft, Priority, Theme, Todo } from "./types";
+import { ADD_FIELD, checkId, EDIT_FIELD, editButtonId, TodoList } from "./TodoList";
+import type { AppData, DoneRecord, Draft, Theme, Todo } from "./types";
 import { useNow } from "./useNow";
 
 const storage = localStore();
@@ -64,7 +64,7 @@ export function App() {
   const [data, setData] = useState<AppData>(() => loadData(storage));
   /** 保存できないブラウザでは、これが最新のデータになる */
   const memory = useRef(data);
-  const [draft, setDraftState] = useState<Draft>(() => loadDraft() ?? { add: "", addDue: "", edit: null });
+  const [draft, setDraftState] = useState<Draft>(() => loadDraft() ?? { add: "", edit: null });
   const [toast, setToast] = useState<Toast | null>(null);
   const [toastPaused, setToastPaused] = useState(false);
   const toastSeq = useRef(0);
@@ -172,13 +172,7 @@ export function App() {
   };
 
   const add = () =>
-    apply((d) => addTodo(d, { title: draft.add, due: draft.addDue }, newId(), Date.now()), "", () => ADD_FIELD, {
-      ...draft,
-      add: "",
-      addDue: "",
-    });
-
-  const priority = (id: string, value: Priority) => apply((d) => setPriority(d, id, value), "", () => priorityId(id), draft);
+    apply((d) => addTodo(d, draft.add, newId(), Date.now()), "", () => ADD_FIELD, { ...draft, add: "" });
 
   const complete = (id: string) =>
     apply(
@@ -196,14 +190,14 @@ export function App() {
     });
 
   const startEdit = (todo: Todo) => {
-    setDraft({ ...draft, edit: { id: todo.id, title: todo.title, due: todo.due ?? "" } });
+    setDraft({ ...draft, edit: { id: todo.id, title: todo.title, due: todo.due ?? "", priority: todo.priority } });
     focusLater(EDIT_FIELD);
   };
 
   const saveEdit = () => {
     const edit = draft.edit;
     if (!edit) return;
-    apply((d) => editTodo(d, edit.id, { title: edit.title, due: edit.due }), "書き直しました", () => editButtonId(edit.id), { ...draft, edit: null });
+    apply((d) => editTodo(d, edit.id, { title: edit.title, due: edit.due, priority: edit.priority }), "書き直しました", () => editButtonId(edit.id), { ...draft, edit: null });
   };
 
   const cancelEdit = () => {
@@ -301,15 +295,22 @@ export function App() {
         todos={todos}
         today={new Date(now).toLocaleDateString("sv-SE")}
         add={draft.add}
-        addDue={draft.addDue}
         edit={draft.edit}
-        onAddChange={(field, value) => setDraft(field === "title" ? { ...draft, add: value } : { ...draft, addDue: value })}
-        onPriority={priority}
+        onAddChange={(value) => setDraft({ ...draft, add: value })}
         onAdd={add}
         onComplete={complete}
         onRemove={remove}
         onEditStart={startEdit}
-        onEditChange={(field, value) => draft.edit && setDraft({ ...draft, edit: { ...draft.edit, [field]: value } })}
+        onEditChange={(field, value) =>
+          draft.edit &&
+          setDraft({
+            ...draft,
+            edit:
+              field === "priority"
+                ? { ...draft.edit, priority: isPriority(value) ? value : draft.edit.priority }
+                : { ...draft.edit, [field]: value },
+          })
+        }
         onEditSave={saveEdit}
         onEditCancel={cancelEdit}
       />

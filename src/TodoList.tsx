@@ -6,7 +6,6 @@ export const ADD_FIELD = "todo-add";
 export const EDIT_FIELD = "todo-edit";
 export const checkId = (id: string) => `todo-check-${id}`;
 export const editButtonId = (id: string) => `todo-edit-${id}`;
-export const priorityId = (id: string) => `todo-priority-${id}`;
 
 type Props = {
   /** 並べ替え済みの一覧 */
@@ -14,24 +13,19 @@ type Props = {
   /** 今日（YYYY-MM-DD・端末の暦） */
   today: string;
   add: string;
-  addDue: string;
-  edit: { id: string; title: string; due: string } | null;
-  onAddChange: (field: "title" | "due", value: string) => void;
+  edit: { id: string; title: string; due: string; priority: Priority } | null;
+  onAddChange: (value: string) => void;
   onAdd: () => void;
   onComplete: (id: string) => void;
-  onPriority: (id: string, priority: Priority) => void;
   onRemove: (id: string) => void;
   onEditStart: (todo: Todo) => void;
-  onEditChange: (field: "title" | "due", value: string) => void;
+  onEditChange: (field: "title" | "due" | "priority", value: string) => void;
   onEditSave: () => void;
   onEditCancel: () => void;
 };
 
-const PRIORITIES: { value: Priority; label: string }[] = [
-  { value: "high", label: "高" },
-  { value: "mid", label: "中" },
-  { value: "low", label: "低" },
-];
+const PRIORITY_LABEL: Record<Priority, string> = { high: "高", mid: "中", low: "低" };
+const PRIORITIES: Priority[] = ["high", "mid", "low"];
 
 /** 日本語入力の変換を確定する Enter かどうか */
 const isComposing = (e: KeyboardEvent) => e.nativeEvent.isComposing || e.keyCode === 229;
@@ -50,7 +44,7 @@ function dueLabel(due: string, today: string): { text: string; spoken: string; t
 }
 
 export function TodoList(props: Props) {
-  const { todos, today, add, addDue, edit } = props;
+  const { todos, today, add, edit } = props;
   const full = todos.length >= MAX_TODOS;
 
   const submitAdd = (e: FormEvent) => {
@@ -98,6 +92,18 @@ export function TodoList(props: Props) {
                       aria-label="期限"
                       onChange={(e) => props.onEditChange("due", e.target.value)}
                     />
+                    <select
+                      className="mini-input todo__select"
+                      value={edit.priority}
+                      aria-label="優先度"
+                      onChange={(e) => props.onEditChange("priority", e.target.value)}
+                    >
+                      {PRIORITIES.map((p) => (
+                        <option key={p} value={p}>
+                          優先度 {PRIORITY_LABEL[p]}
+                        </option>
+                      ))}
+                    </select>
                     <span className="todo__edit-actions">
                       <button type="submit" className="pill pill--go">
                         保存
@@ -124,19 +130,10 @@ export function TodoList(props: Props) {
                     <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </button>
-                <select
-                  id={priorityId(t.id)}
-                  className={`todo__priority todo__priority--${t.priority}`}
-                  value={t.priority}
-                  onChange={(e) => props.onPriority(t.id, e.target.value as Priority)}
-                  aria-label={`「${t.title}」の優先度`}
-                >
-                  {PRIORITIES.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+                <span className={`todo__priority todo__priority--${t.priority}`}>
+                  <span className="visually-hidden">優先度</span>
+                  {PRIORITY_LABEL[t.priority]}
+                </span>
                 <span className="todo__title">{t.title}</span>
                 {due && (
                   <span className={`todo__due${due.tone ? ` todo__due--${due.tone}` : ""}`}>
@@ -181,16 +178,8 @@ export function TodoList(props: Props) {
           autoComplete="off"
           enterKeyHint="done"
           disabled={full}
-          onChange={(e) => props.onAddChange("title", e.target.value)}
+          onChange={(e) => props.onAddChange(e.target.value)}
           onKeyDown={blockImeEnter}
-        />
-        <input
-          className="field__input todo__date"
-          type="date"
-          value={addDue}
-          aria-label="期限（なくてもよい）"
-          disabled={full}
-          onChange={(e) => props.onAddChange("due", e.target.value)}
         />
         <button type="submit" className="pill pill--go" disabled={full}>
           足す
