@@ -837,12 +837,15 @@ kbd {
   min-width: 0;
 }
 
+/* 下線が切れないよう、はみ出しを隠す枠の下に下線ぶんの余白を取る */
 .todo__link {
   overflow: hidden;
-  color: var(--c1);
+  padding-bottom: 2px;
+  color: var(--sub);
   font-size: 0.75rem;
   line-height: 1.4;
   text-overflow: ellipsis;
+  text-underline-offset: 2px;
   white-space: nowrap;
 }
 
