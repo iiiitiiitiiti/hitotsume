@@ -29,6 +29,17 @@ powershell -ExecutionPolicy Bypass -File helper\start.ps1 -Restart
 powershell -ExecutionPolicy Bypass -File helper\install-startup.ps1 -Remove
 ```
 
+## 係を動かす（Mac）
+
+Mac では予定（Outlook）は出しません。ほかの欄は同じ係で出ます。ログイン時に launchd で動かします。`~/Library/LaunchAgents/io.github.iiiitiiitiiti.hitotsume-helper.plist` に `/opt/homebrew/bin/node helper/server.ts` を `RunAtLoad`・`KeepAlive` で登録し、Tech News と作問の種のフォルダを環境変数で Mac の Google Drive のパスに向けます。
+
+```bash
+# コードを直したあとに入れ替える
+launchctl kickstart -k gui/$(id -u)/io.github.iiiitiiitiiti.hitotsume-helper
+```
+
+使用量は、ターミナル版の Claude Code に一度ログインしておく必要があります（`claude auth login`。Mac では VS Code 拡張の中の本体を使う）。
+
 | 欄 | 係が読むもの |
 |---|---|
 | 予定 | 起動中の Outlook（クラシック版）の予定表。画面で選んだ日の分を読む。Outlook が閉じていれば読まない |
@@ -36,7 +47,7 @@ powershell -ExecutionPolicy Bypass -File helper\install-startup.ps1 -Remove
 | 作問の種 | `G:\マイドライブ\クイズ\Claude資料\作問の種\` の日別 Markdown |
 | note | タグの人気記事（note の非公式の窓口）。タグを11個以上付けた記事と PR の記事は外す。取れなければ `https://note.com/hashtag/{タグ}/rss` の新着 |
 | よく見るサイトのアイコン | そのページが指定するアイコン。ログインが要るページは Google が控えているアイコン |
-| Claude の使用量 | `~/.claude/.credentials.json` のログインで Anthropic の使用量を問い合わせる（非公式の窓口。読むだけで、ログインの更新はしない） |
+| Claude の使用量 | `~/.claude/.credentials.json`（Mac はキーチェーンの「Claude Code-credentials」）のログインで Anthropic の使用量を問い合わせる（非公式の窓口。読むだけで、ログインの更新はしない） |
 
 フォルダは環境変数 `HITOTSUME_TECHNEWS_DIR`・`HITOTSUME_SEEDS_DIR` で差し替えられます。
 

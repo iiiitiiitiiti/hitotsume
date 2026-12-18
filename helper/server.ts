@@ -26,6 +26,7 @@ const SEEDS_DIR = process.env.HITOTSUME_SEEDS_DIR ?? "G:\\マイドライブ\\�
 const BACKUP_DIR = process.env.HITOTSUME_BACKUP_DIR ?? join(homedir(), ".hitotsume", "backups");
 const CREDENTIALS = join(homedir(), ".claude", ".credentials.json");
 const CLAUDE_EXE = join(homedir(), ".local", "bin", "claude.exe");
+const VSCODE_EXTENSIONS = join(homedir(), ".vscode", "extensions");
 const OUTLOOK_SCRIPT = fileURLToPath(new URL("./outlook-today.ps1", import.meta.url));
 
 /** at: 係が取りに行った時刻（ISO）。控えを返すときも取った時刻のまま */
@@ -151,9 +152,22 @@ async function loadNote(tagName: string): Promise<Result> {
 
 type Login = { token?: string; expiresAt: number };
 
+/** Mac の Claude Code はログインをファイルでなくキーチェーンに置く。初回は macOS が読んでよいかを持ち主に聞く */
+function readKeychainLogin(): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      "/usr/bin/security",
+      ["find-generic-password", "-s", "Claude Code-credentials", "-w"],
+      { timeout: 60_000, encoding: "utf8" },
+      (err, stdout) => (err ? reject(err) : resolve(stdout)),
+    );
+  });
+}
+
 async function readLogin(): Promise<Login | null> {
   try {
-    const cred = JSON.parse(await readFile(CREDENTIALS, "utf8")) as {
+    const text = process.platform === "darwin" ? await readKeychainLogin() : await readFile(CREDENTIALS, "utf8");
+    const cred = JSON.parse(text) as {
       claudeAiOauth?: { accessToken?: string; expiresAt?: number };
     };
     return { token: cred.claudeAiOauth?.accessToken, expiresAt: cred.claudeAiOauth?.expiresAt ?? 0 };
@@ -166,17 +180,37 @@ const expired = (l: Login) => l.expiresAt > 0 && l.expiresAt < Date.now() + 60_0
 
 let lastRenew = 0;
 
+/** Claude Code の本体。Mac は PATH に無く VS Code 拡張の中にあり、拡張の更新で版の付いたフォルダ名が変わるので毎回いちばん新しいものを選ぶ */
+async function claudeExe(): Promise<string> {
+  if (process.platform !== "darwin") return CLAUDE_EXE;
+  try {
+    const ver = (n: string) => (n.match(/^anthropic\.claude-code-([\d.]+)-darwin-/)?.[1] ?? "").split(".").map(Number);
+    const dirs = (await readdir(VSCODE_EXTENSIONS)).filter((n) => ver(n).length > 1);
+    dirs.sort((a, b) => {
+      const [x, y] = [ver(a), ver(b)];
+      for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+      return 0;
+    });
+    const latest = dirs.at(-1);
+    if (latest) return join(VSCODE_EXTENSIONS, latest, "resources", "native-binary", "claude");
+  } catch {
+    // 拡張が無ければ下へ
+  }
+  return join(homedir(), ".local", "bin", "claude");
+}
+
 /**
  * 保存済みのログインが切れたら、持ち主の Claude Code に延ばしてもらう（`claude auth status` を動かすと延びる。2026-12-17 確認）。
  * 係が自分で更新の手続きをしないのは、ログインを回すのは Claude Code に任せ、両者で取り合わないため。
  * Claude のアプリから起動された係でもこの PC のログインを使わせるよう、アプリが渡す環境変数を外す。10分に1回まで。
  */
-function renewLogin(): Promise<void> {
-  if (Date.now() - lastRenew < 10 * 60_000) return Promise.resolve();
+async function renewLogin(): Promise<void> {
+  if (Date.now() - lastRenew < 10 * 60_000) return;
   lastRenew = Date.now();
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC)/i.test(k)));
+  const exe = await claudeExe();
   return new Promise((resolve) => {
-    execFile(CLAUDE_EXE, ["auth", "status"], { env, timeout: 30_000, windowsHide: true }, () => resolve());
+    execFile(exe, ["auth", "status"], { env, timeout: 30_000, windowsHide: true }, () => resolve());
   });
 }
 
