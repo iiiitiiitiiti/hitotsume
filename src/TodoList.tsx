@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent } from "react";
+import { useEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
 import { cleanUrl, MAX_TEXT, MAX_TODOS, MAX_URL } from "./store";
 import type { Priority, Todo } from "./types";
 
@@ -73,14 +73,21 @@ export function TodoList(props: Props) {
     if (canSave) props.onEditSave();
   };
 
-  const onEditKey = (e: KeyboardEvent<HTMLFormElement>) => {
-    if (e.key === "Escape" && !isComposing(e)) {
-      e.preventDefault();
-      props.onEditCancel();
-    }
-  };
-
   const editing = edit ? todos.find((t) => t.id === edit.id) : undefined;
+
+  // 箱の余白や裏を押すと焦点が箱の外へ出るので、Esc は画面全体で受ける
+  const cancelRef = useRef(props.onEditCancel);
+  cancelRef.current = props.onEditCancel;
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      cancelRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editing]);
 
   return (
     <>
@@ -168,7 +175,7 @@ export function TodoList(props: Props) {
       {/* 書き直しは TODOリストの箱の中に重ねて開く。裏の一覧と足す欄は inert で届かないようにする */}
       {edit && editing && (
         <div className="todo-pop" role="dialog" aria-modal="true" aria-labelledby="todo-pop-heading">
-          <form className="todo-pop__form" onSubmit={submitEdit} onKeyDown={onEditKey}>
+          <form className="todo-pop__form" onSubmit={submitEdit}>
             <h3 id="todo-pop-heading" className="todo-pop__heading">
               書き直す
             </h3>
