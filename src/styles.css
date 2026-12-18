@@ -887,29 +887,6 @@ kbd {
   }
 }
 
-.todo__edit {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-8);
-}
-
-.todo__edit > .mini-input:first-child {
-  flex: 1 1 100%;
-}
-
-/* 期限・優先度と同じ段に収まるよう、ボタンを詰める */
-.todo__edit-actions {
-  display: flex;
-  gap: var(--s-4);
-  margin-left: auto;
-}
-
-.todo__edit-actions .pill {
-  padding: 0 var(--s-12);
-}
-
 .todo-add {
   display: flex;
   gap: var(--s-8);
@@ -924,18 +901,81 @@ kbd {
   min-height: 40px;
 }
 
-.todo__edit .todo__date,
-.todo__edit .todo__select {
-  flex: none;
-  width: 8.5em;
-  min-height: 38px;
-  font-size: 0.85rem;
-  padding-right: var(--s-8);
-  padding-left: var(--s-8);
+/* 書き直しは TODOリストの箱いっぱいに重ねて開く */
+.task {
+  position: relative;
 }
 
-.todo__edit .todo__select {
-  width: auto;
+/* 狭い画面では箱の高さが中身で決まるので、書き直しの間は欄が入る高さを取る */
+.task:has(.todo-pop) {
+  min-height: 300px;
+}
+
+.todo-pop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: var(--s-24);
+  overflow-y: auto;
+  border-radius: inherit;
+  background: var(--card);
+  animation: pop-in 0.2s var(--ease-out);
+}
+
+.todo-pop__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-16);
+}
+
+.todo-pop__heading {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.todo-pop__field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.todo-pop__field > span {
+  color: var(--sub);
+  font-size: 0.78rem;
+}
+
+.todo-pop__field .field__input {
+  min-height: 40px;
+  font-size: 0.95rem;
+}
+
+.todo-pop__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-12);
+}
+
+.todo-pop__row .todo-pop__field:first-child {
+  flex: 1 1 9em;
+}
+
+.todo-pop__row .todo-pop__field:last-child {
+  flex: 0 1 6em;
+}
+
+.todo-pop__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-8);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 
 /* 見出しの右に置く。押すと済んだことの一覧が開く */

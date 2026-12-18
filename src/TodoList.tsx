@@ -64,58 +64,13 @@ export function TodoList(props: Props) {
     }
   };
 
+  const editing = edit ? todos.find((t) => t.id === edit.id) : undefined;
+
   return (
     <>
       {todos.length > 0 && (
-        <ul className="todos">
+        <ul className="todos" inert={!!editing}>
           {todos.map((t) => {
-            if (edit?.id === t.id) {
-              return (
-                <li key={t.id} className="todo">
-                  <form className="todo__edit" onSubmit={submitEdit} onKeyDown={onEditKey}>
-                    <input
-                      id={EDIT_FIELD}
-                      className="mini-input"
-                      type="text"
-                      value={edit.title}
-                      maxLength={MAX_TEXT}
-                      aria-label={`「${t.title}」を書き直す`}
-                      autoComplete="off"
-                      enterKeyHint="done"
-                      onChange={(e) => props.onEditChange("title", e.target.value)}
-                      onKeyDown={blockImeEnter}
-                    />
-                    <input
-                      className="mini-input todo__date"
-                      type="date"
-                      value={edit.due}
-                      aria-label="期限"
-                      onChange={(e) => props.onEditChange("due", e.target.value)}
-                    />
-                    <select
-                      className="mini-input todo__select"
-                      value={edit.priority}
-                      aria-label="優先度"
-                      onChange={(e) => props.onEditChange("priority", e.target.value)}
-                    >
-                      {PRIORITIES.map((p) => (
-                        <option key={p} value={p}>
-                          優先度 {PRIORITY_LABEL[p]}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="todo__edit-actions">
-                      <button type="submit" className="pill pill--go">
-                        保存
-                      </button>
-                      <button type="button" className="pill" onClick={props.onEditCancel} aria-keyshortcuts="Escape">
-                        やめる
-                      </button>
-                    </span>
-                  </form>
-                </li>
-              );
-            }
             const due = t.due ? dueLabel(t.due, today) : null;
             return (
               <li key={t.id} className="todo">
@@ -166,7 +121,7 @@ export function TodoList(props: Props) {
         </ul>
       )}
 
-      <form className="todo-add" onSubmit={submitAdd}>
+      <form className="todo-add" onSubmit={submitAdd} inert={!!editing}>
         <input
           id={ADD_FIELD}
           className="field__input"
@@ -186,6 +141,64 @@ export function TodoList(props: Props) {
         </button>
       </form>
       {full && <p className="field__error">{MAX_TODOS}件までです。済んだものか要らないものを消すと足せます</p>}
+
+      {/* 書き直しは TODOリストの箱の中に重ねて開く。裏の一覧と足す欄は inert で届かないようにする */}
+      {edit && editing && (
+        <div className="todo-pop" role="dialog" aria-modal="true" aria-labelledby="todo-pop-heading">
+          <form className="todo-pop__form" onSubmit={submitEdit} onKeyDown={onEditKey}>
+            <h3 id="todo-pop-heading" className="todo-pop__heading">
+              書き直す
+            </h3>
+            <label className="todo-pop__field">
+              <span>やること</span>
+              <input
+                id={EDIT_FIELD}
+                className="field__input"
+                type="text"
+                value={edit.title}
+                maxLength={MAX_TEXT}
+                autoComplete="off"
+                enterKeyHint="done"
+                onChange={(e) => props.onEditChange("title", e.target.value)}
+                onKeyDown={blockImeEnter}
+              />
+            </label>
+            <div className="todo-pop__row">
+              <label className="todo-pop__field">
+                <span>期限</span>
+                <input
+                  className="field__input"
+                  type="date"
+                  value={edit.due}
+                  onChange={(e) => props.onEditChange("due", e.target.value)}
+                />
+              </label>
+              <label className="todo-pop__field">
+                <span>優先度</span>
+                <select
+                  className="field__input"
+                  value={edit.priority}
+                  onChange={(e) => props.onEditChange("priority", e.target.value)}
+                >
+                  {PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {PRIORITY_LABEL[p]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="todo-pop__actions">
+              <button type="button" className="pill" onClick={props.onEditCancel} aria-keyshortcuts="Escape">
+                やめる
+              </button>
+              <button type="submit" className="pill pill--go" disabled={!edit.title.trim()}>
+                保存
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </>
   );
 }
