@@ -901,31 +901,39 @@ kbd {
   min-height: 40px;
 }
 
-/* 書き直しは TODOリストの箱いっぱいに重ねて開く */
+/* 書き直しは TODOリストの箱の中に小さな箱で開く。裏は薄く暗くする */
 .task {
   position: relative;
 }
 
 /* 狭い画面では箱の高さが中身で決まるので、書き直しの間は欄が入る高さを取る */
 .task:has(.todo-pop) {
-  min-height: 300px;
+  min-height: 280px;
 }
 
 .todo-pop {
   position: absolute;
   inset: 0;
   z-index: 2;
-  padding: var(--s-24);
+  display: grid;
+  place-items: center;
+  padding: var(--s-12);
   overflow-y: auto;
   border-radius: inherit;
-  background: var(--card);
-  animation: pop-in 0.2s var(--ease-out);
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
 }
 
 .todo-pop__form {
   display: flex;
   flex-direction: column;
-  gap: var(--s-16);
+  gap: var(--s-12);
+  width: min(100%, 300px);
+  padding: var(--s-16);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  animation: pop-in 0.2s var(--ease-out);
 }
 
 .todo-pop__heading {
@@ -947,22 +955,24 @@ kbd {
 }
 
 .todo-pop__field .field__input {
-  min-height: 40px;
-  font-size: 0.95rem;
+  min-height: 36px;
+  padding-top: var(--s-4);
+  padding-bottom: var(--s-4);
+  font-size: 0.9rem;
 }
 
 .todo-pop__row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-12);
+  gap: var(--s-8);
 }
 
 .todo-pop__row .todo-pop__field:first-child {
-  flex: 1 1 9em;
+  flex: 1 1 7.5em;
 }
 
 .todo-pop__row .todo-pop__field:last-child {
-  flex: 0 1 6em;
+  flex: 0 0 4.5em;
 }
 
 .todo-pop__actions {
