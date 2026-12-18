@@ -1,5 +1,5 @@
 import type { FormEvent, KeyboardEvent } from "react";
-import { MAX_TEXT, MAX_TODOS } from "./store";
+import { cleanUrl, MAX_TEXT, MAX_TODOS, MAX_URL } from "./store";
 import type { Priority, Todo } from "./types";
 
 export const ADD_FIELD = "todo-add";
@@ -13,19 +13,32 @@ type Props = {
   /** 今日（YYYY-MM-DD・端末の暦） */
   today: string;
   add: string;
-  edit: { id: string; title: string; due: string; priority: Priority } | null;
+  edit: { id: string; title: string; due: string; priority: Priority; url: string } | null;
   onAddChange: (value: string) => void;
   onAdd: () => void;
   onComplete: (id: string) => void;
   onRemove: (id: string) => void;
   onEditStart: (todo: Todo) => void;
-  onEditChange: (field: "title" | "due" | "priority", value: string) => void;
+  onEditChange: (field: "title" | "due" | "priority" | "url", value: string) => void;
   onEditSave: () => void;
   onEditCancel: () => void;
 };
 
 const PRIORITY_LABEL: Record<Priority, string> = { high: "高", mid: "中", low: "低" };
 const PRIORITIES: Priority[] = ["high", "mid", "low"];
+
+/** 一覧に出すリンクの文。頭の https:// と www. を省く */
+function linkLabel(url: string): string {
+  const u = new URL(url);
+  const rest = `${u.pathname === "/" ? "" : u.pathname}${u.search}${u.hash}`;
+  let readable = rest;
+  try {
+    readable = decodeURI(rest);
+  } catch {
+    // 読めない % の並びはそのまま出す
+  }
+  return `${u.hostname.replace(/^www\./, "")}${readable}`;
+}
 
 /** 日本語入力の変換を確定する Enter かどうか */
 const isComposing = (e: KeyboardEvent) => e.nativeEvent.isComposing || e.keyCode === 229;
@@ -52,9 +65,12 @@ export function TodoList(props: Props) {
     if (add.trim() && !full) props.onAdd();
   };
 
+  const badUrl = !!edit && edit.url.trim() !== "" && !cleanUrl(edit.url);
+  const canSave = !!edit?.title.trim() && !badUrl;
+
   const submitEdit = (e: FormEvent) => {
     e.preventDefault();
-    if (edit?.title.trim()) props.onEditSave();
+    if (canSave) props.onEditSave();
   };
 
   const onEditKey = (e: KeyboardEvent<HTMLFormElement>) => {
@@ -89,7 +105,14 @@ export function TodoList(props: Props) {
                   <span className="visually-hidden">優先度</span>
                   {PRIORITY_LABEL[t.priority]}
                 </span>
-                <span className="todo__title">{t.title}</span>
+                <span className="todo__body">
+                  <span className="todo__title">{t.title}</span>
+                  {t.url && (
+                    <a className="todo__link" href={t.url} target="_blank" rel="noopener noreferrer" title={t.url}>
+                      {linkLabel(t.url)}
+                    </a>
+                  )}
+                </span>
                 {due && (
                   <span className={`todo__due${due.tone ? ` todo__due--${due.tone}` : ""}`}>
                     <span aria-hidden="true">{due.text}</span>
@@ -188,11 +211,32 @@ export function TodoList(props: Props) {
                 </select>
               </label>
             </div>
+            <label className="todo-pop__field">
+              <span>リンク</span>
+              <input
+                className="field__input"
+                type="url"
+                inputMode="url"
+                value={edit.url}
+                maxLength={MAX_URL}
+                placeholder="https://"
+                autoComplete="off"
+                aria-invalid={badUrl || undefined}
+                aria-describedby={badUrl ? "todo-pop-url-error" : undefined}
+                onChange={(e) => props.onEditChange("url", e.target.value)}
+                onKeyDown={blockImeEnter}
+              />
+            </label>
+            {badUrl && (
+              <p id="todo-pop-url-error" className="field__error todo-pop__error">
+                https:// から始まるリンクを貼ってください
+              </p>
+            )}
             <div className="todo-pop__actions">
               <button type="button" className="pill" onClick={props.onEditCancel} aria-keyshortcuts="Escape">
                 やめる
               </button>
-              <button type="submit" className="pill pill--go" disabled={!edit.title.trim()}>
+              <button type="submit" className="pill pill--go" disabled={!canSave}>
                 保存
               </button>
             </div>

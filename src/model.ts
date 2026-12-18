@@ -1,4 +1,4 @@
-import { cleanText, isDay, MAX_DONE, MAX_TODOS } from "./store";
+import { cleanText, cleanUrl, isDay, MAX_DONE, MAX_TODOS } from "./store";
 import type { AppData, DoneRecord, Priority, Todo } from "./types";
 
 /*
@@ -7,13 +7,20 @@ import type { AppData, DoneRecord, Priority, Todo } from "./types";
  * 空欄や件数の上限のような入力の誤りは画面側で先に弾く。
  */
 
-/** 書き直しの欄の中身。due は YYYY-MM-DD か空 */
-export type TodoInput = { title: string; due: string; priority: Priority };
+/** 書き直しの欄の中身。due は YYYY-MM-DD か空、url は書かれたままの文か空 */
+export type TodoInput = { title: string; due: string; priority: Priority; url: string };
 
 /** 期限を付け替える。空や読めない日付なら外す */
 function withDue(todo: Todo, due: string): Todo {
   const { due: _old, ...rest } = todo;
   return isDay(due) ? { ...rest, due } : rest;
+}
+
+/** リンクを付け替える。空や読めない文なら外す */
+function withUrl(todo: Todo, input: string): Todo {
+  const { url: _old, ...rest } = todo;
+  const url = cleanUrl(input);
+  return url ? { ...rest, url } : rest;
 }
 
 /** 足すときは題名だけ。優先度は中、期限なしで始め、書き直しで付ける */
@@ -27,7 +34,7 @@ export function editTodo(data: AppData, id: string, input: TodoInput): AppData |
   const title = cleanText(input.title);
   if (!title || !data.todos.some((t) => t.id === id)) return null;
   const priority = input.priority;
-  return { ...data, todos: data.todos.map((t) => (t.id === id ? withDue({ ...t, title, priority }, input.due) : t)) };
+  return { ...data, todos: data.todos.map((t) => (t.id === id ? withUrl(withDue({ ...t, title, priority }, input.due), input.url) : t)) };
 }
 
 const RANK: Record<Priority, number> = { high: 0, mid: 1, low: 2 };

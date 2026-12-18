@@ -190,14 +190,14 @@ export function App() {
     });
 
   const startEdit = (todo: Todo) => {
-    setDraft({ ...draft, edit: { id: todo.id, title: todo.title, due: todo.due ?? "", priority: todo.priority } });
+    setDraft({ ...draft, edit: { id: todo.id, title: todo.title, due: todo.due ?? "", priority: todo.priority, url: todo.url ?? "" } });
     focusLater(EDIT_FIELD);
   };
 
   const saveEdit = () => {
     const edit = draft.edit;
     if (!edit) return;
-    apply((d) => editTodo(d, edit.id, { title: edit.title, due: edit.due, priority: edit.priority }), "書き直しました", () => editButtonId(edit.id), { ...draft, edit: null });
+    apply((d) => editTodo(d, edit.id, { title: edit.title, due: edit.due, priority: edit.priority, url: edit.url }), "書き直しました", () => editButtonId(edit.id), { ...draft, edit: null });
   };
 
   const cancelEdit = () => {

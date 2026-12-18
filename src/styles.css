@@ -768,6 +768,7 @@ kbd {
 .todo {
   position: relative;
   display: flex;
+  min-width: 0;
   align-items: flex-start;
   gap: var(--s-8);
   padding: var(--s-4) 0;
@@ -827,6 +828,22 @@ kbd {
 .todo__priority--low {
   border-style: dashed;
   opacity: 0.7;
+}
+
+.todo__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.todo__link {
+  overflow: hidden;
+  color: var(--c1);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .todo__title {
@@ -908,7 +925,7 @@ kbd {
 
 /* 狭い画面では箱の高さが中身で決まるので、書き直しの間は欄が入る高さを取る */
 .task:has(.todo-pop) {
-  min-height: 280px;
+  min-height: 350px;
 }
 
 .todo-pop {
@@ -973,6 +990,11 @@ kbd {
 
 .todo-pop__row .todo-pop__field:last-child {
   flex: 0 0 4.5em;
+}
+
+.todo-pop__error {
+  margin-top: calc(var(--s-8) * -1);
+  font-size: 0.75rem;
 }
 
 .todo-pop__actions {

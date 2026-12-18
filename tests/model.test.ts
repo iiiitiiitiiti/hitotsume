@@ -24,7 +24,7 @@ describe("addTodo", () => {
 
 describe("editTodo / removeTodo", () => {
   it("その項目だけ書き直す", () => {
-    expect(editTodo(two(), "t2", { title: "c", due: "", priority: "mid" })?.todos.map((t) => t.title)).toEqual(["a", "c"]);
+    expect(editTodo(two(), "t2", { title: "c", due: "", priority: "mid", url: "" })?.todos.map((t) => t.title)).toEqual(["a", "c"]);
   });
   it("その項目だけ消す。記録には入れない", () => {
     const next = removeTodo(two(), "t1")!;
@@ -32,11 +32,11 @@ describe("editTodo / removeTodo", () => {
     expect(next.done).toEqual([]);
   });
   it("ほかのタブで消えていたら null", () => {
-    expect(editTodo(two(), "gone", { title: "c", due: "", priority: "mid" })).toBeNull();
+    expect(editTodo(two(), "gone", { title: "c", due: "", priority: "mid", url: "" })).toBeNull();
     expect(removeTodo(two(), "gone")).toBeNull();
   });
   it("書き直しが空白だけなら null", () => {
-    expect(editTodo(two(), "t1", { title: " ", due: "", priority: "mid" })).toBeNull();
+    expect(editTodo(two(), "t1", { title: " ", due: "", priority: "mid", url: "" })).toBeNull();
   });
 });
 
@@ -45,11 +45,11 @@ describe("期限と優先度", () => {
     expect(addTodo(empty(), "a", "t1", 1)!.todos[0]).toEqual({ id: "t1", title: "a", createdAt: 1, priority: "mid" });
   });
   it("書き直しで期限と優先度を付け外しする。読めない日付は期限なし", () => {
-    const d = editTodo(two(), "t2", { title: "b", due: "2026-12-20", priority: "high" })!;
+    const d = editTodo(two(), "t2", { title: "b", due: "2026-12-20", priority: "high", url: "" })!;
     expect(d.todos[1]).toMatchObject({ priority: "high", due: "2026-12-20" });
     expect(d.todos[0].priority).toBe("mid");
-    expect("due" in editTodo(d, "t2", { title: "b", due: "", priority: "low" })!.todos[1]).toBe(false);
-    expect(editTodo(d, "t2", { title: "b", due: "2026-02-30", priority: "mid" })!.todos[1].due).toBeUndefined();
+    expect("due" in editTodo(d, "t2", { title: "b", due: "", priority: "low", url: "" })!.todos[1]).toBe(false);
+    expect(editTodo(d, "t2", { title: "b", due: "2026-02-30", priority: "mid", url: "" })!.todos[1].due).toBeUndefined();
   });
   it("並びは優先度→期限の近い順（期限なしは後ろ）→足した順", () => {
     const t = (id: string, priority: "high" | "mid" | "low", due?: string) => ({ id, title: id, createdAt: 0, priority, ...(due ? { due } : {}) });
@@ -106,5 +106,19 @@ describe("groupDone", () => {
       { date: "2026-10-18", items: [done[0]] },
     ]);
     expect(groupDone([])).toEqual([]);
+  });
+});
+
+describe("リンク", () => {
+  it("書き直しでリンクを付け外しする。頭が無ければ https:// を補う", () => {
+    const d = editTodo(two(), "t1", { title: "a", due: "", priority: "mid", url: " example.com/a?b=1 " })!;
+    expect(d.todos[0].url).toBe("https://example.com/a?b=1");
+    const off = editTodo(d, "t1", { title: "a", due: "", priority: "mid", url: "" })!;
+    expect(off.todos[0]).not.toHaveProperty("url");
+  });
+  it("http(s) 以外と読めない文は付けない", () => {
+    for (const url of ["javascript:alert(1)", "file:///C:/a.txt", "a b", "localhost"]) {
+      expect(editTodo(two(), "t1", { title: "a", due: "", priority: "mid", url })!.todos[0]).not.toHaveProperty("url");
+    }
   });
 });

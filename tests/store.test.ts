@@ -55,6 +55,11 @@ describe("parseData", () => {
     const raw = JSON.stringify({ version: 2, todos: [{ id: "a", title: "x", createdAt: 1, priority: "max", due: "12/20" }], done: [] });
     expect(parseData(raw)?.todos).toEqual([{ id: "a", title: "x", createdAt: 1, priority: "mid" }]);
   });
+  it("読めないリンクは外し、http(s) のリンクは残す", () => {
+    const todo = (url: string) => ({ id: "a", title: "x", createdAt: 1, priority: "mid", url });
+    const raw = JSON.stringify({ version: 2, todos: [todo("https://example.com/"), { ...todo("javascript:alert(1)"), id: "b" }], done: [] });
+    expect(parseData(raw)?.todos).toEqual([todo("https://example.com/"), { id: "b", title: "x", createdAt: 1, priority: "mid" }]);
+  });
   it("壊れた項目だけ捨てる", () => {
     const raw = JSON.stringify({ ...sample(), todos: [{ id: "x", title: "" }, ...sample().todos] });
     expect(parseData(raw)?.todos).toEqual(sample().todos);
@@ -125,8 +130,8 @@ describe("theme", () => {
 
 describe("draft", () => {
   it("書きかけを残して読み戻せる。空になると無くなる", () => {
-    saveDraft({ add: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20", priority: "high" } }, sessionStorage);
-    expect(loadDraft(sessionStorage)).toEqual({ add: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20", priority: "high" } });
+    saveDraft({ add: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20", priority: "high", url: "" } }, sessionStorage);
+    expect(loadDraft(sessionStorage)).toEqual({ add: "", edit: { id: "t1", title: "メールを開く", due: "2026-12-20", priority: "high", url: "" } });
     expect(hasDraft(sessionStorage)).toBe(true);
     saveDraft({ add: "", edit: null }, sessionStorage);
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();

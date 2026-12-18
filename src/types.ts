@@ -7,6 +7,8 @@ export type Todo = {
   priority: Priority;
   /** 期限の日（YYYY-MM-DD・端末の暦）。無ければ付けない */
   due?: string;
+  /** 項目に添えるリンク（http か https）。無ければ付けない */
+  url?: string;
 };
 
 export type DoneRecord = { id: string; title: string; doneAt: number };
@@ -24,5 +26,5 @@ export type Theme = "light" | "dark";
 /** 書きかけの文。add は足す欄、edit は書き直している項目とその欄の文 */
 export type Draft = {
   add: string;
-  edit: { id: string; title: string; due: string; priority: Priority } | null;
+  edit: { id: string; title: string; due: string; priority: Priority; url: string } | null;
 };

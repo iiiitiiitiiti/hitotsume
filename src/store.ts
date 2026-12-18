@@ -32,6 +32,24 @@ export function cleanText(input: string): string {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+
+export const MAX_URL = 2000;
+
+/** 書かれたリンクを http(s) の URL に整える。「example.com/a」のように頭が無ければ https:// を補う。読めなければ空 */
+export function cleanUrl(input: string): string {
+  const text = input.trim();
+  if (!text || text.length > MAX_URL || /\s/.test(text)) return "";
+  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`;
+  try {
+    const url = new URL(withScheme);
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || !url.hostname.includes(".")) return "";
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+const isUrl = (v: unknown): v is string => typeof v === "string" && v !== "" && cleanUrl(v) === v;
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 export const isPriority = (v: unknown): v is Priority => v === "high" || v === "mid" || v === "low";
@@ -51,6 +69,7 @@ function toTodo(v: unknown): Todo | null {
   if (!isText(id) || !isText(title) || !isTime(createdAt)) return null;
   const todo: Todo = { id, title, createdAt, priority: isPriority(v.priority) ? v.priority : "mid" };
   if (isDay(v.due)) todo.due = v.due;
+  if (isUrl(v.url)) todo.url = v.url;
   return todo;
 }
 
@@ -159,7 +178,7 @@ export function loadDraft(storage: Storage | null = storageOf("session")): Draft
     const e = v.edit;
     const edit =
       isObj(e) && typeof e.id === "string" && typeof e.title === "string"
-        ? { id: e.id, title: e.title, due: isDay(e.due) ? e.due : "", priority: isPriority(e.priority) ? e.priority : "mid" }
+        ? { id: e.id, title: e.title, due: isDay(e.due) ? e.due : "", priority: isPriority(e.priority) ? e.priority : "mid", url: typeof e.url === "string" ? e.url : "" }
         : null;
     return { add: v.add, edit };
   } catch {
