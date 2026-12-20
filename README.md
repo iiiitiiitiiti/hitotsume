@@ -31,7 +31,7 @@ powershell -ExecutionPolicy Bypass -File helper\install-startup.ps1 -Remove
 
 ## 係を動かす（Mac）
 
-Mac では予定（Outlook）は出しません。ほかの欄は同じ係で出ます。ログイン時に launchd で動かします。`~/Library/LaunchAgents/io.github.iiiitiiitiiti.hitotsume-helper.plist` に `/opt/homebrew/bin/node helper/server.ts` を `RunAtLoad`・`KeepAlive` で登録し、Tech News と作問の種のフォルダを環境変数で Mac の Google Drive のパスに向けます。
+Mac では予定（Outlook）は出しません。ほかの欄は同じ係で出ます。ログイン時に launchd で動かします。`~/Library/LaunchAgents/io.github.iiiitiiitiiti.hitotsume-helper.plist` に `/opt/homebrew/bin/node helper/server.ts` を `RunAtLoad`・`KeepAlive` で登録し、Tech News と作問の種のフォルダを環境変数で Mac の Google Drive のパスに向けます。`MaterializeDatalessFiles` を `true` にしておきます。これが無いと、まだ Mac へ落ちていない Drive のファイル（毎朝の新しい日付のファイル）を係が読めず、Tech News と作問の種が出ません。
 
 ```bash
 # コードを直したあとに入れ替える
