@@ -2059,7 +2059,9 @@ kbd {
     flex-direction: column;
   }
 
+  /* 右の列へ回った行の読み上げ用の文字（visually-hidden は absolute）が、ここを基準にしないと clip の外へ出てページを横に広げる */
   .board .wx__later {
+    position: relative;
     display: flex;
     flex: 1 1 0;
     flex-flow: column wrap;
