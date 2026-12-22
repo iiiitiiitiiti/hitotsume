@@ -1311,6 +1311,16 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+.read__actions {
+  display: flex;
+  flex: none;
+  gap: var(--s-12);
+}
+
+.read__actions .text-button[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
 .read__head .text-button {
   flex: none;
   color: var(--sub);

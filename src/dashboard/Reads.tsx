@@ -163,8 +163,21 @@ export function Seeds() {
 /** まとめて引いた記事の残り。「別の記事」は残りがあれば問い合わせずにすぐ出す */
 const pool: Article[] = [];
 
+/** 「戻る」で戻れる件数 */
+const MAX_HISTORY = 30;
+
+type History = { list: Article[]; at: number };
+
+/** 新しい記事は履歴の末尾に足し、そこを出す */
+const pushArticle = (h: History, a: Article): History => {
+  const list = [...h.list, a].slice(-MAX_HISTORY);
+  return { list, at: list.length - 1 };
+};
+
 export function Wikipedia() {
-  const [article, setArticle] = useState<Article | null>(null);
+  // 見た記事の履歴。at が今出している記事。戻ったあとの「別の記事」は、先に見た記事へ順に進む
+  const [history, setHistory] = useState<History>({ list: [], at: -1 });
+  const article = history.list[history.at] ?? null;
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   const body = useFitLines<HTMLDivElement>();
   const [seq, setSeq] = useState(0);
@@ -172,7 +185,7 @@ export function Wikipedia() {
   useEffect(() => {
     const next = pool.shift();
     if (next) {
-      setArticle(next);
+      setHistory((h) => pushArticle(h, next));
       setState("ok");
       return;
     }
@@ -191,7 +204,7 @@ export function Wikipedia() {
         if (!alive) return;
         const [first, ...rest] = list;
         pool.push(...rest);
-        setArticle(first ?? null);
+        if (first) setHistory((h) => pushArticle(h, first));
         setState(first ? "ok" : "error");
       },
       () => alive && setState("error"),
@@ -210,14 +223,40 @@ export function Wikipedia() {
         // 引き直している間は今の記事を残し、ボタンの文字で知らせる。
         // disabled にすると押した直後にキーボードの位置が外れるので、押しても何もしないだけにする
         (article || state === "error") && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => state !== "loading" && setSeq((n) => n + 1)}
-            aria-disabled={state === "loading"}
-          >
-            {state === "loading" ? "読み込み中" : "別の記事"}
-          </button>
+          <span className="read__actions">
+            {/* いちばん古い記事まで戻っても消さない。消すとキーボードの位置が外れる */}
+            {history.list.length > 1 && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  if (state === "loading" || history.at === 0) return;
+                  setHistory((h) => ({ ...h, at: Math.max(0, h.at - 1) }));
+                  setState("ok");
+                }}
+                aria-disabled={state === "loading" || history.at === 0}
+                aria-label="前の記事に戻る"
+              >
+                戻る
+              </button>
+            )}
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                if (state === "loading") return;
+                if (history.at < history.list.length - 1) {
+                  setHistory((h) => ({ ...h, at: h.at + 1 }));
+                  setState("ok");
+                } else {
+                  setSeq((n) => n + 1);
+                }
+              }}
+              aria-disabled={state === "loading"}
+            >
+              {state === "loading" ? "読み込み中" : "別の記事"}
+            </button>
+          </span>
         )
       }
     >
